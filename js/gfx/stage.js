@@ -101,7 +101,7 @@ export class RaceView extends HallView {
     return this.spots = self.ALPHABET.map((n, i) => { let top = 0, at = i; while (at >= count[top]) at -= count[top++]; const r = rows - 1 - top, inRow = count[top], p = rest(n), bp = S.blueprint(n); let l = 9, q = -9; bp.parts.forEach((b, k) => { for (let j = 0; j < b.pts.length; j += 2) { l = Math.min(l, b.pts[j] + p.x[k]); q = Math.max(q, b.pts[j] + p.x[k]); } }); return { x: X + (at - (inRow - 1) / 2) * dx - (l + q) / 2, mid: (l + q) / 2, y: r * dy, z: Z - r * dz }; });
   }
   pick(u, v) { let best = null; this.spots.forEach((s, i) => { const p = this.project(s.x + s.mid, s.y + 0.5, s.z), d = Math.hypot((p.x - u) * this.rig.cam.aspect, p.y - v); if (!best || d < best.d) best = { d, n: self.ALPHABET[i] }; }); return best && best.d < 0.14 ? best.n : null; }
-  open(race) { this.race = race; this.venue.setFloor(race.floor); this.marks.clear(); this.bits.list.length = 0; this.minds = race.runners.map(r => mind(r.name)); this.joy = 0; this.shot = ''; this.rig.now = null; this.pop = false; this.lead = null; }
+  open(race) { this.race = race; this.venue.setFloor(race.floor); this.marks.clear(); this.bits.list.length = 0; this.minds = race.runners.map(r => mind(r.name)); this.joy = 0; this.shot = ''; this.rig.now = null; this.pop = false; this.key = ''; }
   /* o: fav, mode 'tv' | 'fav' | 'all', phase 'ready' | 'intro' | 'run' | 'podium', intro 0..1, calm */
   draw(dt, o) {
     const { race, venue: V } = this, R = race.runners, t = this.t, moving = o.phase === 'run', order = o.order || race.order(), top = order.slice(0, 3), onStand = o.phase === 'podium' ? top.filter(r => r.photo) : []; this.stand.visible = o.phase === 'podium'; const line = o.phase === 'ready' && this.risers(); if (this.steps3) this.steps3.visible = !!line;
@@ -153,7 +153,10 @@ export class RaceView extends HallView {
         const w = [lead], x0 = lead.c.comX(); for (const r of live.slice(1, 6)) { const ls = [...w, r].map(lane); if (Math.max(...ls) - Math.min(...ls) <= (tall ? 9 : 13) && x0 - r.c.comX() < (tall ? 2.4 : 4)) w.push(r); } if (!F.out && F.c.finish === null && x0 - F.c.comX() < 2.5) w.push(F);
         for (const r of w) { const x = r.c.comX(), l = lane(r); box(x - 0.8, x + 0.9, l - 0.4, l + 0.4); } box(x0, x0 + (tall ? 0.9 : 1.5), lane(lead), lane(lead)); v.near = 7; v.rate = 1.5; shot = 'pack'; }
     }
-    const cut = shot !== this.shot && (shot === 'line' || this.shot === 'line' || shot === 'podium' || this.shot === 'podium' || shot === 'ready' || this.shot === 'ready'); this.shot = shot; this.rig.frame(pts, v, dt, cut || o.calm && shot !== 'pack' && shot !== 'fav' && !dt);
+    const cut = shot !== this.shot && (shot === 'line' || this.shot === 'line' || shot === 'podium' || this.shot === 'podium' || shot === 'ready' || this.shot === 'ready'); this.shot = shot; if (o.calm) { // no gliding: the camera stands still and cuts to a new place when the action has moved on
+      const at = shot === 'fav' ? F.c.comX() : order[0].c.comX(), key = [shot, o.fav, shot === 'pack' || shot === 'fav' ? Math.floor(at / 2.4) : 0, this.rig.cam.aspect].join(); if (key === this.key && this.rig.now) return; this.key = key; for (const p of pts.slice()) if (shot === 'pack' || shot === 'fav') pts.push([p[0] + 1.6, p[1], p[2]]); return this.rig.frame(pts, v, 0, true);
+    }
+    this.key = ''; this.rig.frame(pts, v, dt, cut);
   }
   tag(name) { const i = self.ALPHABET.indexOf(name), r = this.race.runners[i]; let hi = 0; for (let k = 0; k < r.c.n; k++) hi = Math.max(hi, r.c.y[k] + r.c.bp.parts[k].rad * 0.8); return this.project(r.c.comX(), Math.min(1.35, hi + 0.12), this.venue.z(i)); }
 }

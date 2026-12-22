@@ -9,10 +9,10 @@
   function able() {
     try { const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return false; const e = gl.getExtension('WEBGL_debug_renderer_info'), n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '', ok = 0; return choice !== 'auto' || !/swiftshader|basic render|llvmpipe|software/i.test(n); } catch (e) { return false; }
   }
-  const tell = () => { document.documentElement.classList.toggle('is3d', G.on); for (const f of listeners) f(); };
+  const tell = () => { const c = document.documentElement.classList; c.toggle('is3d', G.on); c.toggle('opening', G.waiting); for (const f of listeners) f(); };
   function fail(why) { dead = true; stage = null; if (why) console.warn('3D view unavailable, using the flat one:', why.message || why); tell(); }
   function start() {
-    if (choice === 'flat' || stage || begun || dead) return; begun = performance.now(); if (!able()) return fail();
+    if (choice === 'flat' || stage || begun || dead) return; begun = performance.now(); if (!able()) return fail(); tell(); setTimeout(tell, 5050);
     import('./gfx/stage.js').then(async m => { const st = new m.Stage(choice === 'flat' ? 'auto' : choice); if (G.warm) await G.warm(st); stage = st; stage.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.canvas.remove(); fail('the graphics context was lost'); }); G.mod = m; tell(); }).catch(fail);
   }
   const eye = 'IntersectionObserver' in g ? new IntersectionObserver(es => { for (const e of es) e.target.offstage = !e.isIntersecting; }) : null;

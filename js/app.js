@@ -90,7 +90,7 @@
   }
   function tags(v) {
     const lead = race.tick > 60 ? race.order()[0].name : '', w = stageEl.clientWidth, h = $('race3').clientHeight, put = (el, n, text) => { const r = race.runners[AZ.indexOf(n)], on = n && phase === 'run' && !(r.out && n !== fav) && !(r.c.finish !== null && r.c.comX() > 10.9); el.hidden = !on; if (!on) return; const p = v.tag(n), x = p.x * w, off = p.x < 0.02 || p.x > 0.98 || p.y > 0.97 || p.y < 0; el.textContent = text + (off ? (p.x < 0.02 ? ' ←' : p.x > 0.98 ? ' →' : p.y > 0.9 ? ' ↓' : ' ↑') : ''); el.classList.toggle('off', off); el.style.transform = `translate(${Math.max(34, Math.min(w - 34, x)).toFixed(1)}px,${Math.max(46, Math.min(h - 58, p.y * h)).toFixed(1)}px) translate(-50%,-100%)`; };
-    put($('tagf'), fav, fav === lead ? fav + ' leads' : fav); put($('tagl'), lead === fav ? '' : lead, lead + ' leads');
+    const does = lead && race.order()[0].c.finish !== null ? ' won' : ' leads'; put($('tagf'), fav, fav === lead ? fav + does : fav); put($('tagl'), lead === fav ? '' : lead, lead + does);
   }
   $('race3').onpointermove = e => { const b = e.currentTarget.getBoundingClientRect(); look = e.pointerType === 'touch' ? null : [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; if (phase === 'ready' && Gfx.on && Gfx.stage.views.race) e.currentTarget.style.cursor = Gfx.stage.race().pick(...look || [9, 9]) ? 'pointer' : ''; else e.currentTarget.style.cursor = ''; };
   $('race3').onpointerleave = () => { look = null; };
@@ -209,10 +209,10 @@
     const p = page, box = $('tries3');
     if (Gfx.on) {
       if (!box.seen) { box.seen = true; Gfx.watch(box); } if (box.offstage) return; const st = Gfx.stage; st.mount(box); const v = st.practice(4, 1.15), tall = box.clientWidth < box.clientHeight, w = box.clientWidth, h = box.clientHeight; v.open(p.n, boards);
-      const xs = p.entries.map(e => e.c.comX()), lead = Math.max(...xs), x1 = Math.max(3.4, lead + 1), x0 = Math.max(-1.6, tall ? lead - 3 : lead - 7);
-      v.draw(calm.matches ? 0.016 : dt, p.entries.map((e, i) => ({ c: e.c, lane: i, color: D.colorOf(p.n), live: p.playing, out: e.out, fade: e.out ? 0.3 : 0, happy: e.c.comX() >= S.ROOM, idle: !p.playing && !p.end, glow: i === 3 ? '#ffc928' : null })), boards, { points: [[x0, 0], [x1, 0], [x0, 3], [x1, 3], ...xs.map((x, i) => [Math.max(x0, x - 0.6), i]), ...xs.map((x, i) => [Math.max(x0, x + 0.6), i])].flatMap(([x, i]) => [[x, 0, v.venue.z(i)], [x, 1.15, v.venue.z(i)]]), az: tall ? -0.5 : -0.34, el: tall ? 0.42 : 0.25, margin: 0.03, bottom: 0.06, fov: 26, rate: calm.matches ? 60 : 2 }, !p.shot); p.shot = true;
+      const xs = p.entries.map(e => e.c.comX()), lead = Math.max(...xs), ahead = calm.matches ? Math.ceil(lead / 2) * 2 : lead, x1 = Math.max(3.4, ahead + 1.3), x0 = Math.max(-1.6, tall ? ahead - 4 : ahead - 12.4);
+      v.draw(calm.matches ? 0.016 : dt, p.entries.map((e, i) => ({ c: e.c, lane: i, color: D.colorOf(p.n), live: p.playing, out: e.out, fade: e.out ? 0.3 : 0, happy: e.c.comX() >= S.ROOM, idle: !p.playing && !p.end, glow: i === 3 ? '#ffc928' : null })), boards, { points: [[x0, 0], [x0 + 1, 2], [x1, 0], [x1, 3], ...(calm.matches ? [] : xs.flatMap((x, i) => [[Math.max(x0, x - 0.6), i], [Math.max(x0, x + 0.6), i]]))].flatMap(([x, i]) => [[x, 0, v.venue.z(i)], [x, 1.15, v.venue.z(i)]]), az: tall ? -0.5 : -0.34, el: tall ? 0.42 : 0.25, margin: 0.03, bottom: 0.06, fov: 26, rate: calm.matches ? 1e4 : 4 }, !p.shot); p.shot = true;
       if (!p.tags) { $('ltags').innerHTML = ''; p.tags = TRIES.map(([, t]) => { const q = document.createElement('span'); q.textContent = t; $('ltags').append(q); return q; }); }
-      p.tags.forEach((q, i) => { const e = v.project(Math.max(x0 + 0.5, Math.min(x1, xs[i])), 0, v.venue.z(i) + 0.3); q.hidden = false; q.style.transform = `translate(${Math.max(8, Math.min(w - q.offsetWidth - 8, e.x * w - q.offsetWidth / 2)).toFixed(1)}px,${(e.y * h + 4).toFixed(1)}px)`; });
+      p.tags.forEach((q, i) => { const e = v.project(Math.max(x0 + 0.5, Math.min(x1, xs[i])), 0, v.venue.z(i) + 0.3); q.hidden = false; q.textContent = TRIES[i][1] + (xs[i] < x0 - 0.3 ? ' ←' : ''); q.style.transform = `translate(${Math.max(8, Math.min(w - q.offsetWidth - 8, e.x * w - q.offsetWidth / 2)).toFixed(1)}px,${(e.y * h + 4).toFixed(1)}px)`; });
       paintLive(p); return;
     }
     if (p.tags) { $('ltags').innerHTML = ''; p.tags = null; } if (Gfx.waiting) return paintLive(p);

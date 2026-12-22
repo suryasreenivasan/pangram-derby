@@ -94,3 +94,4 @@ html.is3d [data-phase=ready] .hint{display:flex;align-items:center;gap:14px;posi
 #ltags span{position:absolute;left:0;top:0;padding:1px 9px 2px;border-radius:5px;background:var(--ink);color:#fff;font-weight:650;font-size:.95rem;white-space:nowrap;pointer-events:none}
 .lh .watch{font-weight:700}
 .pick{min-height:44px}
+html.opening .stage::before{content:"Opening the hall";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:1.3rem;font-weight:700;z-index:1}html.opening .stage>canvas{visibility:hidden}html.opening [data-kind]::before,html.opening .stage.letter::before{inset:0 0 var(--graph,0)}

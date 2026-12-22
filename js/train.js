@@ -124,7 +124,7 @@
     if (playing || cut) busy.update(playing ? dt : 0, speed); if (kind === 'everyone' && busy.phase === 'load' && !playing) busy.update(0, speed);
     if (room && room.run.held && worker && room.last < room.gen + 12) { room.run.held = false; worker.postMessage({ resume: 1 }); }
     if (busy.gen !== gen || busy.phase !== ph) refresh(); if ((busy.phase === 'done') !== (ph === 'done')) refresh(); if (busy.phase === 'done') $('tplay2').textContent = 'Play again';
-    const solo = busy.phase === 'final' || busy.phase === 'done'; $('tgen').textContent = kind === 'everyone' ? (busy.last ? 'Finished brains' : `Generation ${busy.gen}`) : solo ? 'Finished brain' : `Generation ${busy.gen}`; const w = busy.words; if ($('tsay').textContent !== w) $('tsay').textContent = w; note();
+    const solo = busy.phase === 'final' || busy.phase === 'done'; $('tgen').textContent = kind === 'everyone' ? (busy.last ? 'Finished brains' : `Generation ${busy.gen}`) : solo ? 'Finished brain' : `${busy.run.live ? 'Live: g' : 'G'}eneration ${busy.gen}`; const w = busy.words; if ($('tsay').textContent !== w) $('tsay').textContent = w; note();
     if (kind === 'training') chart(); paint(dt);
   }
   const wide = () => { const w = stageEl.clientWidth; return w > 1000 ? 3 : w > 620 ? 2 : 1; };
@@ -134,13 +134,13 @@
       const cols = wide(), k = [W, cols].join(); if (!W) return; if (k !== wallKey) { wallKey = k; const rows = Math.ceil(26 / cols); stageEl.style.setProperty('--wall', Math.round((W / (cols * 11.75 + 0.3)) * (rows * 1.46 + 0.25)) + 'px'); }
       if (!wall.cells) return; const h = cv.clientHeight;
       if (Gfx.on) { const st = Gfx.stage; st.mount(box); const v = st.wall(cols); v.draw(calm.matches ? 0.016 : dt, wall.cells); const a = v.project(0, 0), b = v.project(1, 1), sx = b.x - a.x, sy = b.y - a.y;
-        wall.cells.forEach((q, i) => { const x = (a.x + (i % cols) * v.W * sx) * W, y = (a.y - Math.floor(i / cols) * v.Hh * sy) * h, d = q.out ? q.at : q.c.comX(); tagAt(i, x + 0.22 * sx * W, y + 5, `${q.name}\n${d >= S.ROOM ? '10 m' : m1(Math.max(0, d))}`, d >= S.ROOM ? 'far' : q.out ? 'down' : 'cell'); }); hideTags(26); }
+        wall.cells.forEach((q, i) => { const x = (a.x + (i % cols) * v.W * sx) * W, y = (a.y - Math.floor(i / cols) * v.Hh * sy) * h, d = q.out ? q.at : q.c.comX(); tagAt(i, x + 0.3 * sx * W, y + 0.2 * sy * h, `${q.name}\n${d >= S.ROOM ? '10 m' : m1(Math.max(0, d))}`, d >= S.ROOM ? 'far' : q.out ? 'down' : 'cell'); }); hideTags(26); }
       else if (!Gfx.waiting) { hideTags(0); D.room(cv, wall.cells, boards, { x: 5 }, { gap: 0.42, slant: W < 700 ? 0.2 : 0.4 }); }
       cut = false; return;
     }
     const r = room; if (Gfx.on) {
       const st = Gfx.stage; st.mount(box); const v = st.practice(24, GAP), q = r.scene(Gfx.mod.rest, Gfx.mod.mix), tall = W / cv.clientHeight < 1; v.open(r.name, r.floor); const solo = r.phase === 'final' || r.phase === 'done';
-      v.draw(dt, q.list, r.floor, { points: q.at.flatMap(([x, z]) => [[x, 0, z], [x, 1.2, z]]), az: solo ? -0.35 : tall ? -0.55 : -0.82, el: solo ? 0.22 : tall ? 0.6 : 0.4, fov: 26, rate: solo ? 2.5 : 1.8, margin: 0.03, top: solo ? 0.1 : 0.05, near: 4 }, cut || (calm.matches && r.phase === 'born'));
+      v.draw(dt, q.list, r.floor, { points: q.at.map(([x, z]) => calm.matches ? [Math.ceil(x / 2) * 2, z] : [x, z]).flatMap(([x, z]) => [[x, 0, z], [x, 1.2, z]]), az: solo ? -0.35 : tall ? -0.55 : -0.82, el: solo ? 0.22 : tall ? 0.6 : 0.4, fov: 26, rate: calm.matches ? 1e4 : solo ? 2.5 : 1.8, margin: 0.03, top: solo ? 0.1 : 0.05, near: 4 }, cut || (calm.matches && r.phase === 'born'));
       let n = 0; const h = cv.clientHeight, put = (t, text) => { const c = t.c, p = v.project(c.comX(), 1.15, (t.k - 11.5) * GAP); if (p.x > 0.02 && p.x < 0.98 && p.y > 0.03) tagAt(n++, p.x * W, p.y * h, text); };
       if (r.phase === 'run' && q.hot) put(q.hot, m1(Math.max(0, q.hot.out ? q.hot.fellX : q.hot.c.comX()))); if (r.phase === 'judge' && r.e < 0.9) put(r.best, r.three ? 'Best' : 'Best, ' + m1(r.best.dist)); hideTags(n);
     } else if (!Gfx.waiting) { hideTags(0); const solo = r.phase === 'final' || r.phase === 'done', list = solo ? [{ name: r.name, c: r.solo.c, out: r.solo.out }] : r.tries.map(q => ({ name: r.name, c: q.c, out: q.out, fav: r.phase !== 'run' && r.phase !== 'born' && q.rank < 12 })); r.cam = (r.cam || 0) + ((solo ? r.solo.c.comX() : Math.max(0, r.leader().x - 1.5)) - (r.cam || 0)) * 0.08; D.room(cv, list, r.floor, { x: r.cam }, solo ? { gap: 1.7, wall: 0.8 } : { gap: 0.42, slant: 0.35 }); }
