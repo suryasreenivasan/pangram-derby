@@ -71,7 +71,7 @@
   const stageEl = $('room').parentNode; Gfx.watch(stageEl);
   const data = () => g.REPLAYS ? Promise.resolve() : loading || (loading = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'data/replays.js'; s.onload = ok; s.onerror = () => { loading = null; no(); }; document.head.append(s); }));
   const recorded = n => ({ seed: B[n].seed, log: g.REPLAYS[n], curve: B[n].curve, final: B[n].brains.final, live: false });
-  for (const n of AZ) { const b = document.createElement('button'); b.className = 'tile'; b.innerHTML = D.svg(n); b.setAttribute('aria-label', 'Watch ' + n + ' learn'); b.onclick = () => { location.hash = 'training-' + n; }; $('ttiles').append(b); }
+  for (const n of AZ) { const b = document.createElement('button'); b.className = 'pick'; b.innerHTML = D.svg(n); b.setAttribute('aria-label', 'Watch ' + n + ' learn'); b.onclick = () => { location.hash = 'training-' + n; }; $('ttiles').append(b); }
   function stopLive() { if (worker) worker.terminate(); worker = null; }
   function open(k, n, pick) {
     choose = pick; const same = kind === k && (k === 'everyone' || (n === name && room)); kind = k; name = n; stageEl.dataset.kind = k; document.querySelector('#v-training h1').textContent = k === 'everyone' ? 'All 26 learning at once' : `Watch ${n} learn`; for (const b of $('ttiles').children) b.setAttribute('aria-pressed', b.getAttribute('aria-label') === `Watch ${n} learn`);

@@ -17,7 +17,7 @@
   }
   const eye = 'IntersectionObserver' in g ? new IntersectionObserver(es => { for (const e of es) e.target.offstage = !e.isIntersecting; }) : null;
   const G = g.Gfx = {
-    CHOICES, get on() { return !!stage && !dead && choice !== 'flat'; }, get stage() { return stage; }, get choice() { return choice; },
+    CHOICES, get on() { return !!stage && !dead && choice !== 'flat'; }, get stage() { return stage; }, get failed() { return dead; }, get choice() { return choice; },
     get waiting() { return !!begun && !stage && !dead && choice !== 'flat' && performance.now() - begun < 5000; }, // leave the stage empty for a moment rather than flash the flat view
     set(c) { choice = CHOICES[c] ? c : 'auto'; store.set('derby-gfx', choice); if (stage && choice !== 'flat') stage.setLevel(choice); else if (!stage && choice !== 'flat') { begun = 0; dead = false; start(); } tell(); },
     start, onchange(f) { listeners.push(f); }, watch(el) { if (eye) eye.observe(el); },

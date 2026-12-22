@@ -1,4 +1,4 @@
-<!doctype html><title>tests</title><body><script src="../js/letters.js"></script><script src="../js/sim.js"></script><script src="../js/learn.js"></script><script src="../data/brains.js"></script>
+<!doctype html><title>tests</title><body><script src="../js/letters.js"></script><script src="../js/sim.js"></script><script src="../js/learn.js"></script><script src="../data/brains.js"></script><script src="../data/replays.js"></script>
 <script>
 /* One group per page (?g=...), so dev/test.py can run them side by side. */
 const out = [], ok = (n, v, x = '') => out.push([!!v, n, String(x)]), boards = Sim.makeFloor('boards', 0);
@@ -46,6 +46,46 @@ const G = {
     d.getElementById('lgo').click(); for (let i = 0; i < 60 && w.DERBY.page.curve.length < 2; i++) await wait(250); ok('live teaching runs in a worker', w.DERBY.page.curve.length >= 2);
     w.location.hash = 'letters'; await wait(50); ok('26 letters in the field', d.querySelectorAll('.field a').length === 26); ok('no page errors', !errs.length, errs.join());
   },
+  /* Recorded generations: 'replays1' takes A to M, 'replays2' N to Z. */
+  replays1() { replays('ABCDEFGHIJKLM'); }, replays2() { replays('NOPQRSTUVWXYZ'); },
+  /* The training page, drawn flat so that only its logic is on trial. */
+  async training() {
+    const [w, d, wait, errs] = await page('?gfx=2d#training-K'), T = w.Training; const until = async (f, ms = 9000) => { for (let i = 0; i < ms / 50 && !f(); i++) await wait(50); return f(); }; w.requestAnimationFrame = () => 0;
+    ok('the training room opens', await until(() => T.room), d.getElementById('tsay').textContent); const walk = (R, stop, n = 4000) => { for (let i = 0; i < n && !stop(); i++) R.update(0.05, 8); };
+    for (const [n, gens] of [['K', [1, 5]], ['O', [1, 25]], ['J', [1, 25]]]) for (const g of gens) { const R = new T.Room(n, { seed: BRAINS[n].seed, log: REPLAYS[n], curve: BRAINS[n].curve, final: BRAINS[n].brains.final }); R.begin(g, true); walk(R, () => R.phase === 'judge');
+      ok(`${n} generation ${g}: all 24 on screen get as far as they did in training`, R.tries.every(q => Math.abs((q.out ? q.fellX : q.c.comX()) - q.dist) < 0.16), Math.max(...R.tries.map(q => Math.abs((q.out ? q.fellX : q.c.comX()) - q.dist))).toFixed(3)); }
+    { const R = T.room; R.begin(3, true); const seen = []; walk(R, () => { if (seen[seen.length - 1] !== R.phase) seen.push(R.phase); return R.gen === 4 && R.phase === 'run'; }); ok('run, judge, blend, 24 new copies, run', seen.join() === 'run,judge,breed,born,run', seen.join()); }
+    T.jump('end'); ok('Final shows the brain that races', T.room.phase === 'final' && T.room.solo.c.w && T.room.words === 'This is the brain that races'); w.location.hash = 'training-L'; await until(() => T.room && T.room.name === 'L'); T.jump('end'); ok('L is said to have failed', /never learned/.test(T.room.words), T.room.words);
+    for (const g of ['1', '5', '25']) { d.querySelector(`[data-gen="${g}"]`).click(); ok('skip to generation ' + g, T.room.gen === +g && d.getElementById('tslide').value === g); }
+    d.querySelector('[data-speed="0"]').click(); for (let i = 0; i < 40; i++) w.DERBY.frame(0.016); ok('Fastest moves on', T.room.gen > 25 || T.room.phase !== 'run', T.room.gen + ' ' + T.room.phase); ok('26 letters to choose from', d.querySelectorAll('#ttiles .pick').length === 26);
+    w.location.hash = 'everyone'; await until(() => T.wall); const W = T.wall, on = f => { for (let i = 0; i < 3000 && !f(); i++) W.update(0.05, 8); return f(); }; ok('the wall starts at generation 1 with 26 rooms', on(() => W.phase === 'run') && W.cells.length === 26 && W.gen === 1); W.begin(4); on(() => W.phase === 'run'); on(() => W.phase === 'hold');
+    ok('the wall shows real best tries', W.cells.every((q, i) => Math.abs((q.out ? q.at : q.c.comX()) - Math.min(10.03, BRAINS[q.name].curve[7][0])) < 0.05), W.cells.map(q => q.c.comX().toFixed(1)).join()); T.jump('end'); on(() => W.phase === 'done'); ok('J, L and U are named at the end', / J, L and U never learned/.test(W.words), W.words);
+    w.location.hash = 'training-I'; await until(() => T.room && T.room.name === 'I' && !T.room.run.live); d.getElementById('tlive').click(); await until(() => T.room.run.live && T.room.last > 2, 25000); const r = T.room.run, ref = new Learn.Learner('I', r.seed); let same = true; for (let i = 0; i < 3; i++) same = Learn.record(ref.generation(Learn.lesson(i, 40)).pop) === r.log.slice(i * 48, i * 48 + 48) && same; ok('live training in the worker matches training on the page', same && r.live); d.getElementById('tlive').click(); ok('back to the recorded run', !T.room.run.live);
+    ok('no page errors', !errs.length, errs.join());
+  },
+  /* 3D drawing may only look: the same race with and without it must end in exactly the same state. */
+  async gfx() {
+    const [w, d, wait, errs] = await page('?gfx=low&motion=full&race=7', 480, 420); for (let i = 0; i < 800 && !w.Gfx.on && !w.Gfx.failed; i++) await wait(50); w.requestAnimationFrame = () => 0; if (!w.Gfx.on) { ok('3D view (skipped: this browser has no WebGL 2)', true); return; } ok('the 3D view starts', w.Gfx.on);
+    const plain = (k, s, n) => { const r = new w.DERBY.Race(k, s); while (r.tick < n) r.step(); return r; }, sum = r => r.runners.map(q => q.c.hash() + (q.out ? 'x' : '') + q.c.finish).join();
+    for (const [kind, cam] of [['mixed', 'pack'], ['crumbs', 'fav'], ['polish', 'all']]) { d.getElementById('floor').value = kind; d.getElementById('floor').onchange(); d.getElementById('cam').value = cam; w.DERBY.frame(0.016); d.getElementById('go').click(); for (let i = 0; i < 260 && w.DERBY.race.t < 9; i++) w.DERBY.frame(0.09); const r = w.DERBY.race; ok(`${kind} race drawn in 3D (${cam} camera) is exactly the race without drawing`, r.t >= 9 && sum(r) === sum(plain(kind, 7, r.tick)), r.t.toFixed(1)); }
+    d.getElementById('skip').click(); for (let i = 0; i < 4; i++) w.DERBY.frame(0.05); ok('the podium shows', w.DERBY.phase === 'podium' && w.Gfx.stage.race().stand.visible);
+    w.location.hash = 'training-K'; for (let i = 0; i < 200 && !w.Training.room; i++) await wait(50); for (let i = 0; i < 6; i++) w.DERBY.frame(0.1); w.location.hash = 'everyone'; for (let i = 0; i < 200 && !w.Training.wall; i++) await wait(50); for (let i = 0; i < 12; i++) w.DERBY.frame(0.1); w.location.hash = 'letter-Q'; await wait(100); for (let i = 0; i < 4; i++) w.DERBY.frame(0.1); ok('every 3D page draws without a graphics error', w.Gfx.stage.gl.getContext().getError() === 0 && !errs.length, errs.join());
+    w.Gfx.set('flat'); w.location.hash = 'race'; await wait(100); w.DERBY.frame(0.1); ok('switching to the flat view works', !w.Gfx.on && !d.documentElement.classList.contains('is3d')); w.Gfx.set('auto');
+  },
 };
+async function page(query, W = 1200, H = 900) {
+  const errs = [], fr = document.createElement('iframe'); fr.style = `width:${W}px;height:${H}px`; document.body.append(fr); fr.src = '../index.html' + query; await new Promise(r => fr.onload = r); const w = fr.contentWindow; w.addEventListener('error', e => errs.push(e.message)); return [w, w.document, t => new Promise(r => setTimeout(r, t)), errs];
+}
+/* A recorded generation is only a ranking. Rebuild the brains from it, run them again, and the ranking, the curve and the finished brains must all come out the same. */
+function replays(letters) {
+  const r2 = v => Math.round(v * 100) / 100, r4 = a => Array.from(a, v => Math.round(v * 1e4) / 1e4).join();
+  for (const n of letters) {
+    const d = BRAINS[n], R = new Learn.Replay(n, d.seed, REPLAYS[n]); ok(`${n} recording is complete`, R.length === d.gen && Array.from({ length: d.gen }, (_, g) => new Set(REPLAYS[n].slice(g * 48, g * 48 + 24)).size).every(v => v === 24), R.length);
+    const early = r4(R.meanAfter(5)), mid = r4(R.meanAfter(25)), end = r4(R.meanAfter(d.gen)); ok(`${n} recording rebuilds all four stored brains`, r4(R.pop[0].x) === d.brains.first.join() && early === d.brains.early.join() && mid === d.brains.middle.join() && end === d.brains.final.join());
+    for (const g of [1, 12, d.gen]) { const pop = R.seek(g), fl = Learn.lesson(g - 1, 40), res = pop.map(p => { let s = 0, q = 0; for (const [f, seed] of fl) { const a = Learn.attempt(n, p.x, f, seed); s += a.score; q += a.dist; } return { x: p.x, k: p.k, score: s / fl.length, dist: q / fl.length }; }); res.sort((a, b) => b.score - a.score || a.k - b.k);
+      let avg = 0; for (const p of res) avg += p.dist; ok(`${n} generation ${g} run again: same ranking, same best, same average`, Learn.record(res) === REPLAYS[n].slice(g * 48 - 48, g * 48) && r2(res[0].dist) === d.curve[g - 1][0] && r2(avg / 24) === d.curve[g - 1][1]); }
+    const a = r4(R.seek(3)[7].x); R.seek(9); ok(`${n} can be rewound`, r4(R.seek(3)[7].x) === a);
+  }
+}
 (async () => { const g = new URLSearchParams(location.search).get('g'); try { await G[g](); } catch (e) { ok(g + ' crashed', false, e.stack + ' | scripts: ' + performance.getEntriesByType('resource').map(r => r.name.split('/').pop() + ' ' + r.responseStatus + ' ' + r.decodedBodySize).join(', ')); } fetch('/post/' + g, { method: 'POST', body: JSON.stringify(out) }); })();
 </script>

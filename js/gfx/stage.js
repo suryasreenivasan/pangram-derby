@@ -3,7 +3,7 @@ import { THREE, Decals, Bits, INK, SUN, H, paint, Mold, rgb, toy } from './kit.j
 import { LetterSet, CALM } from './letters3d.js';
 import { Venue, writeLetters, drawLetter } from './venue.js';
 const S = self.Sim, ROOM = S.ROOM, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
-export const LEVELS = { high: { dpr: 1.5, shadow: 2048, detail: 2, fans: true }, medium: { dpr: 1, shadow: 1024, detail: 2, fans: true }, low: { dpr: 0.75, shadow: 0, detail: 1, fans: false } };
+export const LEVELS = { high: { dpr: 1.5, shadow: 2048, detail: 2, fans: true }, medium: { dpr: 1, shadow: 1024, detail: 1, fans: true }, low: { dpr: 0.75, shadow: 0, detail: 1, fans: false } };
 const DUST = { boards: '#bfe3e0', crumbs: '#f5c679', rug: '#f2b48a', ramp: '#e8c49a', polish: '#d5fff6' };
 const restOf = {};
 export function rest(name) { if (!restOf[name]) { const bp = S.blueprint(name); restOf[name] = { x: bp.parts.map(p => p.cx - bp.comx), y: bp.parts.map(p => p.cy - bp.low), a: bp.parts.map(() => 0) }; } return restOf[name]; }
@@ -49,12 +49,12 @@ class HallView {
     this.stage = stage; this.scene = new THREE.Scene(); this.rig = new Rig(); this.t = 0; this.r = S.rng(4242);
     this.venue = new Venue({ ...o, fans: o.fans !== false && stage.level.fans }); this.scene.add(this.venue.group); this.scene.background = new THREE.Color(this.venue.tone); this.scene.fog = new THREE.Fog(this.venue.tone, 26, 70);
     this.scene.add(new THREE.HemisphereLight('#fff4e6', '#2b5a6e', o.hall === 'race' ? 1.9 : 1.75)); const sun = this.sun = new THREE.DirectionalLight('#fff0d8', 2.7); this.scene.add(sun, sun.target);
-    const rim = new THREE.DirectionalLight('#9fd0ff', 0.7); rim.position.set(6, 5, -8); this.scene.add(rim);
     this.blobs = new Decals(o.names ? o.names.length * 5 : 130, { order: 2 }); this.marks = new Decals(900, { soft: false, order: 1 }); this.bits = new Bits(420); this.scene.add(this.blobs.mesh, this.marks.mesh, this.bits.mesh);
     if (o.names) this.cast(o.names);
   }
   cast(names) { if (this.set) { this.scene.remove(this.set.group); this.set.group.traverse(m => { if (m.isBatchedMesh || m.isInstancedMesh) m.dispose(); }); } this.set = new LetterSet(names, { detail: this.stage.level.detail }); this.scene.add(this.set.group); this.minds = names.map((n, i) => mind(n + i)); }
   light(reach) {
+    this.scene.fog.near = this.rig.now.d + 12; this.scene.fog.far = this.rig.now.d + 60;
     const L = this.stage.level, s = this.sun; s.castShadow = L.shadow > 0; const n = this.rig.now, f = this.rig.cam, d = new THREE.Vector3(); f.getWorldDirection(d); const k = d.y < -0.05 ? Math.min(-f.position.y / d.y, n.d * 1.4) : n.d, x = f.position.x + d.x * k, z = f.position.z + d.z * k, R = Math.min(11, Math.max(3.5, reach || n.d * n.tv * f.aspect * 1.25));
     const cell = 2 * R / Math.max(1, L.shadow), sn = v => Math.round(v / cell) * cell; s.target.position.set(sn(x), 0, sn(z)); s.position.set(sn(x) - 5, 9.4, sn(z) + 8.8); s.target.updateMatrixWorld();
     if (L.shadow) { const c = s.shadow.camera; if (s.shadow.mapSize.x !== L.shadow) { s.shadow.mapSize.set(L.shadow, L.shadow); s.shadow.map && s.shadow.map.dispose(); s.shadow.map = null; } if (Math.abs((c.right || 0) - R) > 0.4) { c.left = -R; c.right = R; c.top = R; c.bottom = -R; c.near = 1; c.far = 34; c.updateProjectionMatrix(); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.02; } }
@@ -97,7 +97,8 @@ export class RaceView extends HallView {
     const cols = this.rig.cam.aspect > 1.75 ? 9 : this.rig.cam.aspect > 1.05 ? 7 : 5; if (this.cols === cols) return this.spots; this.cols = cols; if (this.steps3) this.scene.remove(this.steps3); const g = this.steps3 = new THREE.Group(), rows = Math.ceil(26 / cols), dx = 1.14, dy = 1.05, dz = 0.66, X = 5, Z = this.venue.half + 3.2; this.scene.add(g);
     const face = toy('#a83e5b', 0.2), alt = toy('#93365a', 0.2), lip = toy(SUN, 0.2); for (let r = 1; r < rows; r++) { const a = new THREE.Mesh(new THREE.BoxGeometry(cols * dx + 0.5, r * dy, dz), r % 2 ? face : alt), b = new THREE.Mesh(new THREE.BoxGeometry(cols * dx + 0.5, 0.07, 0.05), lip); a.position.set(X, r * dy / 2, Z - r * dz); b.position.set(X, r * dy - 0.03, Z - r * dz + dz / 2); a.receiveShadow = a.castShadow = true; g.add(a, b); }
     this.photo = { x: X, z: Z, w: cols * dx, h: (rows - 1) * dy + 1.05 };
-    return this.spots = self.ALPHABET.map((n, i) => { const top = Math.floor(i / cols), r = rows - 1 - top, inRow = top === rows - 1 ? 26 - top * cols : cols, p = rest(n), bp = S.blueprint(n); let l = 9, q = -9; bp.parts.forEach((b, k) => { for (let j = 0; j < b.pts.length; j += 2) { l = Math.min(l, b.pts[j] + p.x[k]); q = Math.max(q, b.pts[j] + p.x[k]); } }); return { x: X + ((i % cols) - (inRow - 1) / 2) * dx - (l + q) / 2, mid: (l + q) / 2, y: r * dy, z: Z - r * dz }; });
+    const count = Array.from({ length: rows }, (_, k) => Math.floor(26 / rows) + (k < 26 % rows ? 1 : 0)); // even rows, so that nobody stands alone
+    return this.spots = self.ALPHABET.map((n, i) => { let top = 0, at = i; while (at >= count[top]) at -= count[top++]; const r = rows - 1 - top, inRow = count[top], p = rest(n), bp = S.blueprint(n); let l = 9, q = -9; bp.parts.forEach((b, k) => { for (let j = 0; j < b.pts.length; j += 2) { l = Math.min(l, b.pts[j] + p.x[k]); q = Math.max(q, b.pts[j] + p.x[k]); } }); return { x: X + (at - (inRow - 1) / 2) * dx - (l + q) / 2, mid: (l + q) / 2, y: r * dy, z: Z - r * dz }; });
   }
   pick(u, v) { let best = null; this.spots.forEach((s, i) => { const p = this.project(s.x + s.mid, s.y + 0.5, s.z), d = Math.hypot((p.x - u) * this.rig.cam.aspect, p.y - v); if (!best || d < best.d) best = { d, n: self.ALPHABET[i] }; }); return best && best.d < 0.14 ? best.n : null; }
   open(race) { this.race = race; this.venue.setFloor(race.floor); this.marks.clear(); this.bits.list.length = 0; this.minds = race.runners.map(r => mind(r.name)); this.joy = 0; this.shot = ''; this.rig.now = null; this.pop = false; this.lead = null; }
@@ -109,20 +110,24 @@ export class RaceView extends HallView {
       const m = this.minds[i], c = r.c, z = V.z(i), k = onStand.indexOf(r), col = self.Draw.colorOf(r.name);
       if (k >= 0) { const [x, h] = this.steps[k], g = this.stand.position, p = rest(r.name), hop = o.calm ? 0 : Math.max(0, Math.sin(t * 5 + k * 1.3)) ** 2 * [0.1, 0.05, 0.03][k]; this.set.set(i, { pose: p, x: g.x + x, y: h + hop, z: g.z, color: col, eye: face(m, { happy: true }, t, dt), glow: r.name === o.fav ? '#fff' : null }); return; }
       if (o.phase === 'podium') { // everyone else has left the floor, but your favourite comes to look
-        const g = this.stand.position, mine = r.name === o.fav; this.set.set(i, { pose: rest(r.name), x: g.x + 2.95, y: 0, z: g.z + 0.35, hide: !mine, color: col, eye: face(m, { look: [-0.7, 0.35] }, t, dt), glow: '#fff' }); if (mine) nb = this.ground(nb, r.name, rest(r.name), g.z + 0.35, g.x + 2.95, race.floor); return; }
+        const g = this.stand.position, mine = r.name === o.fav, tall = this.rig.cam.aspect < 1, fx = g.x + (tall ? 0 : 2.95), fz = g.z + (tall ? 2.5 : 0.35); this.set.set(i, { pose: rest(r.name), x: fx, y: 0, z: fz, hide: !mine, color: col, eye: face(m, { look: [-0.7, 0.35] }, t, dt), glow: '#fff' }); if (mine) nb = this.ground(nb, r.name, rest(r.name), fz, fx, race.floor); return; }
       if (line) {
         const s = line[i], p = rest(r.name), mine = r.name === o.fav; let look = null; if (o.look) { const q = this.project(s.x + s.mid, s.y + 0.6, s.z), dx = (o.look[0] - q.x) * this.rig.cam.aspect, dy = q.y - o.look[1], l = Math.hypot(dx, dy) || 1, f = Math.min(0.75, l * 4) / l; look = [dx * f, dy * f]; }
         this.set.set(i, { pose: p, x: s.x, y: s.y + (mine && !o.calm ? Math.max(0, Math.sin(t * 4)) ** 3 * 0.05 : 0), z: s.z, color: col, eye: face(m, { look, idle: true }, t, dt), glow: mine ? '#fff' : null }); return;
       }
       const pose = r.prev && race.alpha < 1 ? mix(r.prev, c, race.alpha) : c, done = c.finish !== null;
       let work = 0; for (let j = 0; j < c.nj; j++) work += Math.abs(c.jm[j]); work = c.nj ? clamp(work / c.nj / (S.STRENGTH * c.bp.mass * S.DT) * 1.6) : 0;
-      this.set.set(i, { pose, z, color: col, fade: r.out ? 0.45 : 0, eye: face(m, { out: r.out, happy: done, idle: !moving && !race.tick, tilt: c.bp.rolls ? 0 : c.a[0], strain: work }, t, dt), pull: this.lift(c), glow: r.name === o.fav ? '#fff' : o.phase === 'run' && order[0] === r && c.comX() > 1 ? SUN : null });
+      this.set.set(i, { pose, z, hide: i > this.front, color: col, fade: r.out ? 0.45 : 0, eye: face(m, { out: r.out, happy: done, idle: !moving && !race.tick, tilt: c.bp.rolls ? 0 : c.a[0], strain: work }, t, dt), pull: this.lift(c), glow: r.name === o.fav ? '#fff' : o.phase === 'run' && order[0] === r && c.comX() > 1 ? SUN : null });
       nb = this.ground(nb, r.name, pose, z, 0, race.floor); if (moving && dt) this.contacts(c, z, race.floor, m, dt);
     });
     this.blobs.show(nb); this.direct(dt, o, order); this.light();
     const lead = order[0], near = moving ? clamp((lead.c.comX() - 7.5) / 2.5) * (race.runners.some(r => r.c.finish !== null && race.t - r.c.finish < 2.5) || lead.c.finish === null ? 1 : 0.2) : 0; V.tick(o.calm ? 0 : dt, o.phase === 'podium' ? 1 : 0.12 * (moving ? 1 : 0) + near * 0.8);
-    if (o.phase === 'podium' && !o.calm && this.stage.level.fans && this.r() < dt * 70) this.bits.confetti(this.stand.position.x, 3.4, this.stand.position.z, rgbOf(['#ffc928', '#ff7a59', '#86e3b6', '#8fcbff', '#ffa8d2', '#ffffff'][Math.floor(this.r() * 6)]), this.r, 6);
+    if (o.phase === 'podium' && !o.calm && this.stage.level.fans && this.r() < dt * 26 + (this.pop ? 0 : 1)) this.party(!this.pop);
     this.render(dt);
+  }
+  party(burst) {
+    const g = this.stand.position, col = () => rgbOf(['#ffc928', '#ff7a59', '#86e3b6', '#8fcbff', '#ffa8d2', '#ffffff'][Math.floor(this.r() * 6)]); this.pop = true;
+    if (burst) for (let i = 0; i < 150; i++) { const s = i % 2 ? 1 : -1; this.bits.shoot(g.x + s * 2.6, 0.3, g.z + 0.2, -s * 1.7, col(), this.r); } else this.bits.confetti(g.x, 2.3, g.z, col(), this.r, 6);
   }
   /* who just passed whom, so that they can look at each other */
   gossip(R, t) {
@@ -131,19 +136,19 @@ export class RaceView extends HallView {
     this.was = x;
   }
   direct(dt, o, order) {
-    const V = this.venue, tall = this.rig.cam.aspect < 1, pts = [], box = (x0, x1, l0, l1, h = 1.15) => { for (const x of [x0, x1]) for (const l of [l0, l1]) for (const y of [0, h]) pts.push([x, y, V.z(clamp(l, 0, 25))]); }, fi = self.ALPHABET.indexOf(o.fav), F = this.race.runners[fi], lane = r => self.ALPHABET.indexOf(r.name);
+    this.front = 99; const V = this.venue, tall = this.rig.cam.aspect < 1, pts = [], box = (x0, x1, l0, l1, h = 1.15) => { for (const x of [x0, x1]) for (const l of [l0, l1]) for (const y of [0, h]) pts.push([x, y, V.z(clamp(l, 0, 25))]); }, fi = self.ALPHABET.indexOf(o.fav), F = this.race.runners[fi], lane = r => self.ALPHABET.indexOf(r.name);
     let v = { az: -0.5, el: 0.5, rate: 2.2, margin: 0.06 }, shot = o.phase; const top3 = new Set(order.slice(0, 3).map(r => r.name));
-    if (o.phase === 'podium') { const g = this.stand.position; for (const x of [-2.3, top3.has(o.fav) ? 2.3 : 3.5]) for (const y of [0, 1.95]) for (const z of [-0.5, 0.7]) pts.push([g.x + x, y, g.z + z]); v = { az: -0.16, el: 0.13, fov: 30, margin: tall ? 0.02 : 0.16 }; }
+    if (o.phase === 'podium') { const g = this.stand.position; for (const x of [-2.3, tall || top3.has(o.fav) ? 2.3 : 3.5]) for (const y of [0, 1.95]) for (const z of tall ? [0.3] : [-0.5, 0.7]) pts.push([g.x + x, y, g.z + z]); v = { az: tall ? 0 : -0.16, el: tall ? 0.34 : 0.13, fov: 30, margin: tall ? 0 : 0.16 }; }
     else if (o.phase === 'intro' && !o.calm) { const l = lerp(-1, 26, ease(o.intro)); box(-1.3, 1.5, l - 1.6, l + 1.6); v = { az: -0.72, el: 0.3, rate: 7, margin: 0.02 }; }
     else if (o.mode === 'all') { box(-1.7, 10.8, 0, 25); v.el = tall ? 0.8 : 0.72; v.az = tall ? -0.25 : -0.5; shot = 'all'; }
-    else if (o.phase === 'ready') { const p = this.photo; for (const x of [-p.w / 2, p.w / 2]) for (const y of [-0.05, p.h + 0.12]) pts.push([p.x + x, y, p.z - (y > 1 ? p.h - 1 : 0) * 0.62]); v = { az: 0, el: 0.1, fov: 26, rate: 3, margin: 0.03 }; }
+    else if (o.phase === 'ready') { const p = this.photo; for (const x of [-p.w / 2, p.w / 2]) for (const y of [-0.05, p.h + 0.12]) pts.push([p.x + x, y, p.z - (y > 1 ? p.h - 1 : 0) * 0.62]); v = { az: 0, el: 0.1, fov: 26, rate: 3, margin: 0.03, bottom: tall ? 0.2 : 0.1 }; }
     else if (o.phase === 'intro') { const n = tall ? 1.6 : 3; let a = clamp(fi - n, 0, 25 - 2 * n); box(-1.1, tall ? 1.3 : 1.7, a, a + 2 * n); v = { az: -0.6, el: 0.42, rate: 3.4, margin: 0.05 }; }
     else {
       const live = order.filter(r => !r.out && r.c.finish === null), lead = live[0], firsts = order.filter(r => r.c.finish !== null), since = firsts.length ? this.race.t - Math.max(...firsts.slice(0, 3).map(r => r.c.finish)) : 99;
       if (o.mode === 'fav') { const x = F.c.comX(); box(x - 1.2, x + (tall ? 1.3 : 1.9), fi - 1.5, fi + 1.5); v.el = 0.4; v.az = -0.45; shot = 'fav'; }
       else if ((lead && lead.c.comX() > 8.9 && firsts.length < 3) || since < 1.1) { // the finish line, seen along the line
-        const w = firsts.slice(0, 3).concat(live.filter(r => r.c.comX() > 7.6)).slice(0, 3), ls = w.map(lane); box(8.7, 10.9, Math.min(...ls), Math.max(...ls)); v = { az: -0.07, el: 0.34, fov: 24, rate: 1.6, margin: 0.05 }; shot = 'line'; }
-      else if (this.race.t < 2.2 || !lead) { box(-0.6, 2.6, 0, 25); v.el = tall ? 0.72 : 0.62; v.az = tall ? -0.45 : -0.75; shot = 'field'; }
+        const w = firsts.slice(0, 3).concat(live.filter(r => r.c.comX() > 7.6)).slice(0, 3), ls = w.map(lane); box(8.7, 10.9, Math.min(...ls), Math.max(...ls)); this.front = Math.max(...ls); v = { az: -0.07, el: 0.34, fov: 24, rate: 1.6, margin: 0.05 }; shot = 'line'; }
+      else if (this.race.t < 2.2 || !lead) { this.race.runners.forEach((r, l) => box(r.c.comX() - 0.6, r.c.comX() + 0.9, l, l)); v.el = tall ? 0.66 : 0.4; v.az = tall ? -0.5 : -0.86; v.rate = 1.6; shot = 'field'; }
       else { // the leaders, and your favourite when it is close enough to share the picture
         const w = [lead], x0 = lead.c.comX(); for (const r of live.slice(1, 6)) { const ls = [...w, r].map(lane); if (Math.max(...ls) - Math.min(...ls) <= (tall ? 9 : 13) && x0 - r.c.comX() < (tall ? 2.4 : 4)) w.push(r); } if (!F.out && F.c.finish === null && x0 - F.c.comX() < 2.5) w.push(F);
         for (const r of w) { const x = r.c.comX(), l = lane(r); box(x - 0.8, x + 0.9, l - 0.4, l + 0.4); } box(x0, x0 + (tall ? 0.9 : 1.5), lane(lead), lane(lead)); v.near = 7; v.rate = 1.5; shot = 'pack'; }
@@ -181,9 +186,9 @@ export class WallView {
     // the furthest each letter has got so far: a little flag on the back wall
     this.flag = new THREE.InstancedMesh(new Mold().bar(0, 0, 0, 1.2, 0.045, 0.04, 0.01, 1).bar(0.02, 1.08, 0.3, 1.08, 0.22, 0.03, 0.01, 1).build(), toy(SUN, 0.2), 26); this.flag.frustumCulled = false; s.add(this.flag);
   }
-  /* The same three lights as the halls, so that the same shaders fit; the shadows give each little room its depth. */
+  /* The same two lights as the halls, so that the same shaders fit; the shadows give each little room its depth. */
   light(s, w, h) {
-    const L = this.stage.level, sun = this.sun = new THREE.DirectionalLight('#fff0d8', 2.3), rim = new THREE.DirectionalLight('#9fd0ff', 0.4), R = Math.max(w, h) / 2 + 1, c = sun.shadow.camera; s.add(new THREE.HemisphereLight('#fff4e6', '#5a4a80', 1.7), sun, sun.target, rim); rim.position.set(6, 5, 8);
+    const L = this.stage.level, sun = this.sun = new THREE.DirectionalLight('#fff0d8', 2.3), R = Math.max(w, h) / 2 + 1, c = sun.shadow.camera; s.add(new THREE.HemisphereLight('#fff4e6', '#5a4a80', 1.7), sun, sun.target);
     sun.target.position.set(w / 2, -h / 2, 0); sun.position.set(w / 2 - 5, -h / 2 + 9, 16); sun.castShadow = L.shadow > 0; sun.shadow.mapSize.set(2048, 2048); Object.assign(c, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 40 }); c.updateProjectionMatrix(); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
   }
   at(i) { return { x: (i % this.cols) * this.W + 1.2, y: -Math.floor(i / this.cols) * this.Hh - this.Hh + 0.0 }; }

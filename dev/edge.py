@@ -23,10 +23,10 @@ class Server:
         self.port = self.http.server_address[1]
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
         self.procs = []
-    def open(self, page, size="1280,900"):
+    def open(self, page, size="1280,900", gpu=False):
         exe = next(b for b in BROWSERS if os.path.exists(b) or shutil.which(b))
         d = tempfile.mkdtemp(prefix="pangram")
-        p = subprocess.Popen([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--mute-audio", "--disable-extensions", "--disable-component-update", "--disk-cache-size=1000000", "--disable-background-timer-throttling",
+        p = subprocess.Popen([exe, "--headless=new", "--enable-unsafe-swiftshader" if gpu else "--disable-gpu", "--no-first-run", "--mute-audio", "--disable-extensions", "--disable-component-update", "--disk-cache-size=1000000", "--disable-background-timer-throttling",
             "--disable-renderer-backgrounding", f"--window-size={size}", f"--user-data-dir={d}", f"http://127.0.0.1:{self.port}/{page}"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.procs.append((p, d))

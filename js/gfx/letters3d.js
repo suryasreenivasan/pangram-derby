@@ -11,10 +11,10 @@ export const depthOf = (name, i) => D - (level(self.LETTERS[name], i) % 2) * 0.0
 export function partGeometry(name, i, detail) {
   const key = name + i + detail; if (molds[key]) return molds[key];
   const bp = S.blueprint(name), p = bp.parts[i], m = new Mold(), d = depthOf(name, i);
-  for (const s of p.strokes) s.forEach(([x, y], k) => { if (k) m.bar(...s[k - 1], x, y, 2 * H, d, 0.038, detail); if (k && k < s.length - 1) m.coin(x, y, H, d, 0.038, detail > 1 ? 18 : 12, detail); });
-  for (const j of bp.joints) { if (j.a === i) m.coin(j.ax, j.ay, H, d, 0.038, 18, detail); if (j.b === i) m.coin(j.bx, j.by, H, d, 0.038, 18, detail); }
+  for (const s of p.strokes) s.forEach(([x, y], k) => { if (k) m.bar(...s[k - 1], x, y, 2 * H, d, 0.038, detail); if (k && k < s.length - 1) m.coin(x, y, H, d, 0.038, detail > 1 ? 18 : 14, detail); });
+  for (const j of bp.joints) { if (j.a === i) m.coin(j.ax, j.ay, H, d, 0.038, detail > 1 ? 18 : 14, detail); if (j.b === i) m.coin(j.bx, j.by, H, d, 0.038, detail > 1 ? 18 : 14, detail); }
   // strokes that meet inside a part (the top of A, the arms of K) get a cap as well
-  const ends = p.strokes.flatMap(s => [s[0], s[s.length - 1]]); ends.forEach((e, a) => ends.forEach((f, b) => { if (a < b && Math.hypot(e[0] - f[0], e[1] - f[1]) < 0.01) m.coin(e[0], e[1], H, d, 0.038, 18, detail); }));
+  const ends = p.strokes.flatMap(s => [s[0], s[s.length - 1]]); ends.forEach((e, a) => ends.forEach((f, b) => { if (a < b && Math.hypot(e[0] - f[0], e[1] - f[1]) < 0.01) m.coin(e[0], e[1], H, d, 0.038, detail > 1 ? 18 : 14, detail); }));
   return molds[key] = m.build();
 }
 /* For each hinge, which way the limb runs on either side: the two muscle strands are strung between those points. */
@@ -44,7 +44,7 @@ export class LetterSet {
   /* names: one letter per slot, e.g. all 26, or 24 times the same one. */
   constructor(names, { detail = 2, muscles = true } = {}) {
     this.names = names; this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.width = { value: 0.022 }; this.halo = { value: 0.06 };
-    let parts = 0, joints = 0, verts = 0, idx = 0; const kinds = {};
+    const fine = detail > 1; let parts = 0, joints = 0, verts = 0, idx = 0; const kinds = {};
     for (const n of names) { const bp = S.blueprint(n); parts += bp.parts.length; joints += bp.joints.length; if (!kinds[n]) { kinds[n] = bp.parts.map((_, i) => partGeometry(n, i, detail)); for (const g of kinds[n]) { verts += g.attributes.position.count; idx += g.index.count; } } }
     const batch = mat => { const b = new THREE.BatchedMesh(parts, verts, idx, mat); b.perObjectFrustumCulled = false; b.sortObjects = false; b.frustumCulled = false; this.group.add(b); return b; };
     this.body = batch(toy('#fff', 0.42)); this.body.castShadow = true; this.body.receiveShadow = true;
@@ -54,12 +54,12 @@ export class LetterSet {
     this.slots = names.map(n => { const part = S.blueprint(n).parts.map((_, i) => { const k = this.body.addInstance(this.body.ids[n][i]); this.line.addInstance(this.line.ids[n][i]); this.glow.addInstance(this.glow.ids[n][i]); this.glow.setVisibleAt(k, false); this.body.setColorAt(k, WHITE); this.line.setColorAt(k, DARK); this.glow.setColorAt(k, WHITE); return k; }); return { name: n, part, bp: S.blueprint(n), rig: rig(n), glow: false }; });
     const inst = (g, mat, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); return m; };
     const std = (color, shine) => toy(color, shine), n2 = names.length * 2;
-    this.bolt = inst(new Mold().coin(0, 0, 0.044, 0.04, 0.014, 14, 2).build(), std('#3b3a63', 0.8), joints);
-    if (muscles) { const pts = []; for (let k = 0; k <= 10; k++) { const u = k / 10; pts.push(new THREE.Vector2(Math.max(0, Math.sin(Math.PI * u)) ** 0.8, u - 0.5)); } const g = new THREE.LatheGeometry(pts, 10); g.rotateZ(Math.PI / 2); this.pull = inst(g, std('#fff', 0.6), joints * 2); this.sheath = inst(g, new THREE.MeshBasicMaterial(), joints * 2); this.pull.setColorAt(0, WHITE); }
-    const ball = new THREE.SphereGeometry(1, 18, 14), lid = new THREE.SphereGeometry(1, 18, 7, 0, 6.2832, 0, Math.PI / 2);
+    this.bolt = inst(new Mold().coin(0, 0, 0.044, 0.04, 0.014, 12, 1).build(), std('#3b3a63', 0.8), joints);
+    if (muscles) { const pts = []; for (let k = 0; k <= 6; k++) { const u = k / 6; pts.push(new THREE.Vector2(Math.max(0, Math.sin(Math.PI * u)) ** 0.8, u - 0.5)); } const g = new THREE.LatheGeometry(pts, 7); g.rotateZ(Math.PI / 2); this.pull = inst(g, std('#fff', 0.6), joints * 2); this.sheath = inst(g, new THREE.MeshBasicMaterial(), joints * 2); this.pull.setColorAt(0, WHITE); }
+    const ball = new THREE.SphereGeometry(1, fine ? 16 : 12, fine ? 12 : 8), lid = new THREE.SphereGeometry(1, fine ? 16 : 12, fine ? 6 : 4, 0, 6.2832, 0, Math.PI / 2), bead = new THREE.SphereGeometry(1, 10, 6);
     this.eye = inst(ball, std('#fff', 0.7), n2); this.rim = inst(new THREE.CylinderGeometry(1, 1, 0.3, 20).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: INK }), n2);
     this.lidU = inst(lid, std('#fff', 0.4), n2); this.lidL = inst(lid.clone().rotateX(Math.PI), std('#fff', 0.4), n2); for (const l of [this.lidU, this.lidL]) l.setColorAt(0, WHITE);
-    this.pupil = inst(ball, new THREE.MeshBasicMaterial({ color: '#14132b' }), n2); this.glint = inst(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff' }), n2);
+    this.pupil = inst(bead, new THREE.MeshBasicMaterial({ color: '#14132b' }), n2); this.glint = inst(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: '#fff' }), n2);
     this.cross = inst(new Mold().bar(-1, -1, 1, 1, 0.5, 0.5, 0.1, 1).bar(-1, 1, 1, -1, 0.5, 0.5, 0.1, 1).build(), new THREE.MeshBasicMaterial({ color: '#14132b' }), n2);
     this.brow = inst(new Mold().bar(-0.052, 0, 0.052, 0, 0.026, 0.04, 0.012, 1).build(), new THREE.MeshBasicMaterial({ color: INK }), n2);
     for (const m of [this.bolt, this.eye]) for (let k = 0; k < m.count; k++) m.setColorAt(k, WHITE);
@@ -67,14 +67,14 @@ export class LetterSet {
   }
   /* o: pose {x,y,a}, x/y/z offsets, scale, color, out, eye (see CALM), pull(j) in -1..1, glow colour or null, hide */
   set(i, o) {
-    const s = this.slots[i], { bp } = s, k = o.hide ? 0 : o.scale === undefined ? 1 : o.scale, p = o.pose, ox = o.x || 0, oy = o.y || 0, z = o.z || 0, col = _c.set(o.color); if (o.fade) col.lerp(GREY, o.fade);
+    const s = this.slots[i], { bp } = s, k = o.hide ? 0 : o.scale === undefined ? 1 : o.scale, lit = !!o.glow && !o.hide, p = o.pose, ox = o.x || 0, oy = o.y || 0, z = o.z || 0, col = _c.set(o.color); if (o.fade) col.lerp(GREY, o.fade);
     const X = v => ox + v * k, Y = v => oy + v * k;
     for (let q = 0; q < s.part.length; q++) {
       const c = Math.cos(p.a[q]) * k, e = Math.sin(p.a[q]) * k, id = s.part[q]; _m.set(c, -e, 0, X(p.x[q]), e, c, 0, Y(p.y[q]), 0, 0, k, z, 0, 0, 0, 1);
-      this.body.setMatrixAt(id, _m); this.line.setMatrixAt(id, _m); this.body.setColorAt(id, col); if (o.glow && !o.hide) { this.glow.setMatrixAt(id, _m); this.glow.setColorAt(id, _g.set(o.glow)); }
-      if (s.glow !== !!o.glow) this.glow.setVisibleAt(id, !!o.glow);
+      this.body.setMatrixAt(id, _m); this.line.setMatrixAt(id, _m); this.body.setColorAt(id, col); if (lit) { this.glow.setMatrixAt(id, _m); this.glow.setColorAt(id, _g.set(o.glow)); }
+      if (s.glow !== lit) this.glow.setVisibleAt(id, lit);
     }
-    s.glow = !!o.glow;
+    s.glow = lit;
     // hinges and muscles: a resting muscle nearly matches its letter, a pulling one goes red and fat
     _s.set(o.color).multiplyScalar(0.8); if (o.fade) _s.lerp(GREY, o.fade); _t.copy(_s).multiplyScalar(0.42);
     for (let j = 0; j < bp.joints.length; j++) {

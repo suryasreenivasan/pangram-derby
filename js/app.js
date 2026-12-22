@@ -209,8 +209,8 @@
     const p = page, box = $('tries3');
     if (Gfx.on) {
       if (!box.seen) { box.seen = true; Gfx.watch(box); } if (box.offstage) return; const st = Gfx.stage; st.mount(box); const v = st.practice(4, 1.15), tall = box.clientWidth < box.clientHeight, w = box.clientWidth, h = box.clientHeight; v.open(p.n, boards);
-      const xs = p.entries.map(e => e.c.comX()), lead = Math.max(...xs), x1 = Math.max(3.4, lead + 1), x0 = Math.max(-1.6, tall ? lead - 3.2 : lead - 9.5);
-      v.draw(calm.matches ? 0.016 : dt, p.entries.map((e, i) => ({ c: e.c, lane: i, color: D.colorOf(p.n), live: p.playing, out: e.out, fade: e.out ? 0.3 : 0, happy: e.c.comX() >= S.ROOM, idle: !p.playing && !p.end, glow: i === 3 ? '#ffc928' : null })), boards, { x0, x1, az: -0.42, el: tall ? 0.5 : 0.3, margin: 0.03, bottom: 0.03, fov: 26, rate: calm.matches ? 60 : 2 }, !p.shot); p.shot = true;
+      const xs = p.entries.map(e => e.c.comX()), lead = Math.max(...xs), x1 = Math.max(3.4, lead + 1), x0 = Math.max(-1.6, tall ? lead - 3 : lead - 7);
+      v.draw(calm.matches ? 0.016 : dt, p.entries.map((e, i) => ({ c: e.c, lane: i, color: D.colorOf(p.n), live: p.playing, out: e.out, fade: e.out ? 0.3 : 0, happy: e.c.comX() >= S.ROOM, idle: !p.playing && !p.end, glow: i === 3 ? '#ffc928' : null })), boards, { points: [[x0, 0], [x1, 0], [x0, 3], [x1, 3], ...xs.map((x, i) => [Math.max(x0, x - 0.6), i]), ...xs.map((x, i) => [Math.max(x0, x + 0.6), i])].flatMap(([x, i]) => [[x, 0, v.venue.z(i)], [x, 1.15, v.venue.z(i)]]), az: tall ? -0.5 : -0.34, el: tall ? 0.42 : 0.25, margin: 0.03, bottom: 0.06, fov: 26, rate: calm.matches ? 60 : 2 }, !p.shot); p.shot = true;
       if (!p.tags) { $('ltags').innerHTML = ''; p.tags = TRIES.map(([, t]) => { const q = document.createElement('span'); q.textContent = t; $('ltags').append(q); return q; }); }
       p.tags.forEach((q, i) => { const e = v.project(Math.max(x0 + 0.5, Math.min(x1, xs[i])), 0, v.venue.z(i) + 0.3); q.hidden = false; q.style.transform = `translate(${Math.max(8, Math.min(w - q.offsetWidth - 8, e.x * w - q.offsetWidth / 2)).toFixed(1)}px,${(e.y * h + 4).toFixed(1)}px)`; });
       paintLive(p); return;

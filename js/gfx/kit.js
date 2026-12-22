@@ -105,6 +105,7 @@ export class Bits {
   }
   puff(x, y, z, vx, amount, col, r) { this.add({ x, y, z, vx: vx * 0.3 + (r() - 0.5) * 0.5, vy: 0.15 + r() * 0.35 * amount, vz: (r() - 0.5) * 0.5, g: -0.1, drag: 2.5, floor: -1, age: 0, life: 0.45 + r() * 0.5, size: 0.04 + 0.05 * amount * r(), grow: 2.2, alpha: 0.3 + 0.25 * amount, c: col, hard: 0, r: r() * 6, spin: 0 }); }
   chip(x, y, z, vx, col, r, size = 0.018) { this.add({ x, y, z, vx: vx * 0.5 + (r() - 0.5), vy: 0.8 + r() * 1.4, vz: (r() - 0.5) * 0.9, g: 9.8, drag: 0.4, floor: y, age: 0, life: 0.7 + r() * 0.5, size: size * (0.7 + r()), grow: 0, alpha: 1, c: col, hard: 1, r: r() * 6, spin: (r() - 0.5) * 20 }); }
+  shoot(x, y, z, vx, col, r) { this.add({ x, y, z: z + (r() - 0.5) * 0.4, vx: vx * (0.5 + r()), vy: 3.6 + r() * 3.2, vz: (r() - 0.5) * 1.6, g: 5.5, drag: 0.9, floor: 0.02, age: 0, life: 4 + r() * 3, size: 0.04 + r() * 0.03, grow: 0, alpha: 1, c: col, hard: 1, r: r() * 6, spin: 3 + r() * 6 }); }
   confetti(x, y, z, col, r, wide = 3) { this.add({ x: x + (r() - 0.5) * wide, y: y + r() * 1.5, z: z + (r() - 0.5) * 2, vx: (r() - 0.5) * 1.5, vy: 0.5 + r() * 2, vz: (r() - 0.5), g: 2.4, drag: 1.1, floor: 0.02, age: 0, life: 3 + r() * 2.5, size: 0.035 + r() * 0.03, grow: 0, alpha: 1, c: col, hard: 1, r: r() * 6, spin: 3 + r() * 6 }); }
 }
 export const rgb = hex => { const c = new THREE.Color(hex); c.convertLinearToSRGB(); return [c.r, c.g, c.b]; }; // for the plain shaders above, which write sRGB directly
