@@ -51,41 +51,40 @@
   function room(canvas, entries, floor, cam, opt) {
     const { c, w, h } = fit(canvas), gap = opt.gap, n = entries.length, wall = opt.wall || 1.25;
     const scale = opt.scale || h / (n * gap + wall), zoom = cam.zoom || 1, K = scale * zoom;
-    const wide = w / K, left = Math.max(-1.5, Math.min(cam.x - wide * 0.55, S.ROOM + 1.9 - wide)), L = wide > S.ROOM + 3.4 ? (S.ROOM - wide) / 2 + 0.2 : left;
+    const slant = opt.slant || 0, deep = n * gap, lean = slant * deep; // the floor recedes up and to the right
+    const wide = w / K, mid = lean * (zoom > 1 ? 1 - (cam.lane + 0.5) / n : 0.5), full = S.ROOM + 3.4 + lean;
+    const L = wide > full ? (S.ROOM + lean - wide) / 2 + 0.2 : Math.max(-1.7, Math.min(cam.x + mid - wide * 0.55, S.ROOM + lean + 1.9 - wide));
     const baseOf = i => wall + (i + 0.55) * gap;
     let topY = 0; if (zoom > 1) topY = Math.max(0, Math.min(baseOf(cam.lane) - 0.6 * h / K, n * gap + wall - h / K));
-    const X = x => (x - L) * K, Y = y => (y - topY) * K;
+    const X = (x, z) => (x + slant * (deep + wall - z) - L) * K, Y = y => (y - topY) * K;
     c.fillStyle = '#ffd9c7'; c.fillRect(0, 0, w, h);
     // wall panels and skirting board
-    c.fillStyle = '#f7bfa8'; for (let x = Math.floor(L); x < L + wide + 1; x += 2) c.fillRect(X(x), Y(0), K, Math.max(0, Y(wall) - Y(0)));
+    c.fillStyle = '#f7bfa8'; for (let x = 2 * Math.floor(L / 2); x < L + wide + 1; x += 2) c.fillRect((x - L) * K, Y(0), K, Math.max(0, Y(wall) - Y(0)));
     c.fillStyle = INK; c.fillRect(0, Y(wall - 0.12), w, 0.12 * K);
-    const i0 = Math.max(0, Math.floor((L - S.X0) / S.CELL)), i1 = Math.min(S.NCELL - 2, Math.ceil((L + wide - S.X0) / S.CELL));
+    const i0 = Math.max(0, Math.floor((L - lean - 0.5 - S.X0) / S.CELL)), i1 = Math.min(S.NCELL - 2, Math.ceil((L + wide - S.X0) / S.CELL));
     const lane = i => {
-      const t = baseOf(i) - 0.45 * gap, b = baseOf(i) + 0.55 * gap, xs = S.X0;
-      c.fillStyle = i % 2 ? '#0f5257' : '#14636a'; c.beginPath(); c.moveTo(X(xs + i0 * S.CELL), Y(b) + 1);
-      for (let k = i0; k <= i1 + 1; k++) c.lineTo(X(xs + k * S.CELL), Y(t - floor.h[k])); c.lineTo(X(xs + (i1 + 1) * S.CELL), Y(b) + 1); c.fill();
-      for (let k = i0; k <= i1; k++) {
-        const d = floor.h[k + 1] - floor.h[k], x = X(xs + k * S.CELL), W = S.CELL * K + 0.6;
-        if (d || floor.mu[k] < 0.8) {
-          c.fillStyle = floor.mu[k] < 0.8 ? 'rgba(190,240,255,.34)' : d > 0 ? 'rgba(255,255,255,.20)' : 'rgba(0,0,0,.24)';
-          c.beginPath(); c.moveTo(x, Y(t - floor.h[k])); c.lineTo(x + W, Y(t - floor.h[k + 1])); c.lineTo(x + W, Y(b - floor.h[k + 1])); c.lineTo(x, Y(b - floor.h[k])); c.fill();
-        }
-      }
-      c.fillStyle = 'rgba(255,255,255,.13)'; for (let m = 0; m < S.ROOM; m++) c.fillRect(X(m) - 1, Y(t - S.floorAt(floor, m)), m ? 1.5 : 4, gap * K);
-      const q = gap / 2; for (let a = 0; a < 3; a++) for (let e = 0; e < 2; e++) { c.fillStyle = (a + e) % 2 ? '#fff' : INK; c.fillRect(X(S.ROOM + a * q * 0.8), Y(t + e * q), q * 0.8 * K + 0.5, q * K + 0.5); }
+      const t = baseOf(i) - 0.45 * gap, b = baseOf(i) + 0.55 * gap, xs = S.X0, P = (k, z) => [X(xs + k * S.CELL, z), Y(z - floor.h[k])];
+      const quad = (k0, k1, fill) => { c.fillStyle = fill; c.beginPath(); for (let k = k0; k <= k1; k++) c.lineTo(...P(k, t)); for (let k = k1; k >= k0; k--) c.lineTo(...P(k, b)); c.fill(); };
+      c.fillStyle = i % 2 ? '#0f5257' : '#14636a'; c.fillRect(0, Y(t), w, gap * K + 1);
+      quad(i0, i1 + 1, i % 2 ? '#0f5257' : '#14636a');
+      const kind = k => floor.mu[k] < 0.8 ? 'rgba(190,240,255,.34)' : floor.h[k + 1] > floor.h[k] ? 'rgba(255,255,255,.20)' : floor.h[k + 1] < floor.h[k] ? 'rgba(0,0,0,.24)' : '';
+      for (let k = i0; k <= i1;) { const f = kind(k); let e = k + 1; while (e <= i1 && kind(e) === f) e++; if (f) quad(k, e, f); k = e; }
+      const strip = (x0, x1, z0, z1, fill) => { c.fillStyle = fill; c.beginPath(); for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) c.lineTo(X(x, z), Y(z - S.floorAt(floor, x))); c.fill(); };
+      for (let m = 0; m < S.ROOM; m++) strip(m, m + (m ? 0.025 : 0.08), t, b, 'rgba(255,255,255,.16)');
+      const sq = 2 * Math.round(gap / 0.42), q = gap / sq; for (let a = 0; a < 3; a++) for (let e = 0; e < sq; e++) strip(S.ROOM + a * 0.17, S.ROOM + (a + 1) * 0.17 + 0.005, t + e * q, t + (e + 1) * q, (a + e) % 2 ? '#fff' : INK);
     };
     // all lanes first, then letters, so nobody is hidden behind the floor
     for (let i = 0; i < n; i++) lane(i);
     c.font = `700 ${Math.max(10, 0.24 * K)}px "Segoe UI",system-ui,sans-serif`; c.textAlign = 'center'; c.fillStyle = INK;
-    for (let m = 0; m <= S.ROOM; m += 2) c.fillText(m === S.ROOM ? 'Finish' : m ? m + ' m' : 'Start', X(m), Y(wall - 0.2));
+    for (let m = 0; m <= S.ROOM; m += 2) c.fillText(m === S.ROOM ? 'Finish' : m ? m + ' m' : 'Start', X(m, wall), Y(wall - 0.2));
     entries.forEach((e, i) => {
       const cr = e.c, by = baseOf(i); let a = 9e9, b = -9e9; for (let k = 0; k < cr.n; k++) { a = Math.min(a, cr.x[k]); b = Math.max(b, cr.x[k]); }
-      if (b < L - 1 || a > L + wide + 1) return;
-      c.save(); c.translate(X(0), Y(by)); c.scale(K, -K);
+      const ox = X(0, by); if (ox + (b + 1) * K < 0 || ox + (a - 1) * K > w) return;
+      c.save(); c.translate(ox, Y(by)); c.scale(K, -K);
       const m = (a + b) / 2, fy = S.floorAt(floor, m); c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(m, fy, (b - a) / 2 + 0.22, 0.07, 0, 0, 7); c.fill();
       letter(c, e.name, cr, { out: e.out, ring: e.fav ? '#fff' : null, color: e.color }); c.restore();
-      if (e.fav) { c.fillStyle = '#fff'; c.beginPath(); const x = X(cr.comX()), y = Y(by - 1.2 - fy); c.moveTo(x, y + 9); c.lineTo(x - 8, y - 4); c.lineTo(x + 8, y - 4); c.fill(); }
-      if (e.label) { c.font = '650 15px "Segoe UI",system-ui,sans-serif'; c.textAlign = 'left'; c.fillStyle = '#fff'; c.fillText(e.label, 14, Y(by + 0.5 * gap) - 7); c.textAlign = 'center'; }
+      if (e.fav) { c.fillStyle = '#fff'; c.beginPath(); const x = X(cr.comX(), by), y = Y(by - 1.2 - fy); c.moveTo(x, y + 9); c.lineTo(x - 8, y - 4); c.lineTo(x + 8, y - 4); c.fill(); }
+      if (e.label) { c.font = '650 15px "Segoe UI",system-ui,sans-serif'; c.textAlign = 'left'; c.fillStyle = '#fff'; c.fillText(e.label, 14, Y(by + 0.5 * gap) - 12); c.textAlign = 'center'; }
     });
   }
   const snap = c => ({ x: Float64Array.from(c.x), y: Float64Array.from(c.y), a: Float64Array.from(c.a), com: c.comX() });

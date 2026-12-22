@@ -1,0 +1,14 @@
+<!doctype html><title>shoot</title><style>body{margin:0}iframe{border:0;width:1200px;height:900px}</style><body><script>
+/* Films real races and letter pages, frame by frame, and posts the frames to dev/shoot.py. */
+(async () => { try {
+  const f = document.createElement('iframe'); document.body.append(f); f.src = '../index.html?race=7&floor=mixed'; await new Promise(r => f.onload = r); const w = f.contentWindow, d = w.document;
+  w.localStorage.setItem('derby-sound', 'off'); d.head.insertAdjacentHTML('beforeend', '<style>#race{height:675px!important}#tries{height:600px!important}</style>');
+  const shot = (id, W, H) => { const c = document.createElement('canvas'), s = d.getElementById(id); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(s, 0, 0, W, H); return c.toDataURL('image/jpeg', .92).split(',')[1]; };
+  const post = (n, v) => fetch('/post/' + n, { method: 'POST', body: JSON.stringify(v) });
+  d.getElementById('go').click(); d.getElementById('go').textContent; let fr = []; const real = w.requestAnimationFrame; w.requestAnimationFrame = () => 0; await new Promise(r => setTimeout(r, 200));
+  for (let i = 0; i < 150 && !w.DERBY.race.over; i++) { w.DERBY.frame(0.1); fr.push(shot('race', 800, 450)); if (i === 50) await post('card', [shot('race', 1200, 675)]); }
+  await post('race', fr);
+  for (const n of (new URLSearchParams(location.search).get('l') || 'S')) { w.location.hash = 'letter-' + n; await new Promise(r => setTimeout(r, 300)); fr = []; w.DERBY.page.playing = true; for (let i = 0; i < 110; i++) { w.DERBY.frame(0.1); fr.push(shot('tries', 640, 320)); } await post('letter-' + n, fr); }
+  await post('done', []);
+} catch (e) { fetch('/post/error', { method: 'POST', body: JSON.stringify(e.stack) }); } })();
+</script></body>

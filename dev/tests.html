@@ -1,0 +1,51 @@
+<!doctype html><title>tests</title><script src="../js/letters.js"></script><script src="../js/sim.js"></script><script src="../js/learn.js"></script><script src="../data/brains.js"></script>
+<script>
+/* One group per page (?g=...), so dev/test.py can run them side by side. */
+const out = [], ok = (n, v, x = '') => out.push([!!v, n, String(x)]), boards = Sim.makeFloor('boards', 0);
+const go = (n, g, f, s, t, each) => { const c = new Sim.Creature(n, g, f, s); while (c.t < t) { c.step(); if (each && each(c) === false) break; } return c; };
+const KINDS = Object.keys(Sim.FLOORS);
+const G = {
+  data() {
+    ok('all 26 letters have bodies and brains', ALPHABET.length === 26 && ALPHABET.every(n => BRAINS[n]));
+    for (const n of ALPHABET) { const p = Sim.blueprint(n).nParams; ok(n + ' brains have the right size', Object.keys(BRAINS[n].brains).length === 4 && Object.values(BRAINS[n].brains).every(b => b.length === p && b.every(Number.isFinite))); }
+    for (const n of ALPHABET) for (const k in BRAINS[n].tries) { // the stored result came from the training run
+      const w = BRAINS[n].tries[k], c = go(n, BRAINS[n].brains[k], boards, 0, 30, c => c.finish === null && !c.fell); ok(`${n} ${k}: this browser repeats the training run exactly`, c.hash() === w.hash, c.hash() + ' ' + w.hash); }
+  },
+  seeds() {
+    for (const n of ALPHABET) { const f = Sim.makeFloor('mixed', 77), g = BRAINS[n].brains.final; ok(n + ' same seed, same path', go(n, g, f, 77, 8).hash() === go(n, g, Sim.makeFloor('mixed', 77), 77, 8).hash()); }
+    ok('different race numbers give different floors', Sim.makeFloor('mixed', 1).h.join() !== Sim.makeFloor('mixed', 2).h.join());
+    const learn = s => { const L = new Learn.Learner('L', s); for (let i = 0; i < 4; i++) L.generation(Learn.lesson(i, 2)); return L.mean.join(); };
+    const a = learn(3); ok('same training seed, same brain', a === learn(3)); ok('different training seed, different brain', a !== learn(4));
+  },
+  energy() {
+    for (const n of ALPHABET) { let top = -9, e0; const c = new Sim.Creature(n, null, boards, 5); e0 = c.energy(); for (let i = 0; i < 600; i++) { c.step(); top = Math.max(top, c.energy()); }
+      ok(n + ' limp: never gains energy over its start, and comes to rest', top <= e0 * 1.01 && Math.sqrt(c.vx.reduce((a, v) => a + v * v, 0)) < 0.3 && Math.abs(c.comX()) < 1.2, `top ${(top / e0).toFixed(3)} x ${c.comX().toFixed(2)}`); }
+    for (const n of ALPHABET) { let worst = -9, c0; go(n, BRAINS[n].brains.final, Sim.makeFloor('mixed', 5), 5, 15, c => { if (c0 === undefined) c0 = c.energy(); worst = Math.max(worst, c.energy() - c0 - c.work); }); ok(n + ' walking: energy never exceeds what its muscles put in', worst < 0.15, worst.toFixed(3)); }
+  },
+  exploits() {
+    for (const n of ALPHABET) { let low = 9, high = 0, air = 0, maxAir = 0, sep = 0, spin = 0, over = 0, T = 0; const bp = Sim.blueprint(n);
+      for (const k of KINDS) { const f = Sim.makeFloor(k, 31); const c = go(n, BRAINS[n].brains.final, f, 31, 12, c => { T++; if (c.fell) return false;
+          high = Math.max(high, c.comY()); air = c.touch.some(v => v) ? 0 : air + 1; maxAir = Math.max(maxAir, air);
+          bp.joints.forEach((j, i) => { over = Math.max(over, Math.abs(c.ang[i]) - j.lim); const p = (q, x, y) => [c.x[q] + c.c[q] * x - c.s[q] * y, c.y[q] + c.s[q] * x + c.c[q] * y], a = p(j.a, j.ax, j.ay), b = p(j.b, j.bx, j.by); sep = Math.max(sep, Math.hypot(a[0] - b[0], a[1] - b[1])); });
+          for (let i = 0; i < c.n; i++) for (let q = 0; q < bp.parts[i].pts.length; q += 2) { const x = c.x[i] + c.c[i] * bp.parts[i].pts[q] - c.s[i] * bp.parts[i].pts[q + 1], y = c.y[i] + c.s[i] * bp.parts[i].pts[q] + c.c[i] * bp.parts[i].pts[q + 1]; low = Math.min(low, y - Sim.floorAt(f, x)); } });
+        spin = Math.max(spin, Math.sqrt(c.maxV)); }
+      ok(n + ' no flying, sinking, tearing or silly speed', high < 1.2 && maxAir < 72 && low > -0.07 && sep < 0.06 && spin < 9 && over < 0.25, `centre up to ${high.toFixed(2)} m, longest hop ${(maxAir / 120).toFixed(2)} s, sinks ${(-low).toFixed(3)} m, joint gap ${sep.toFixed(3)} m, past stop ${over.toFixed(2)} rad, top part speed ${spin.toFixed(1)} m/s`); }
+    for (const n of 'AMO') { const c = go(n, new Float64Array(Sim.blueprint(n).nParams), boards, 0, 20); ok(n + ' with a blank brain goes nowhere', Math.abs(c.comX()) < 0.1, c.comX().toFixed(3)); }
+  },
+  async race() {
+    const errs = [], fr = document.createElement('iframe'); fr.style = 'width:1200px;height:900px'; document.body.append(fr); fr.src = '../index.html?race=7&floor=mixed'; await new Promise(r => fr.onload = r);
+    const w = fr.contentWindow, d = w.document; w.addEventListener('error', e => errs.push(e.message)); const wait = t => new Promise(r => setTimeout(r, t));
+    ok('26 favourite buttons', d.querySelectorAll('.tile').length === 26); ok('26 runners', w.DERBY.race.runners.length === 26);
+    d.getElementById('sound').click(); d.getElementById('go').click(); for (let i = 0; i < 20; i++) w.DERBY.frame(0.1); ok('the clock runs', w.DERBY.race.t > 1.5); d.getElementById('go').click(); const t = w.DERBY.race.t; w.DERBY.frame(0.1); ok('pause stops it', w.DERBY.race.t === t);
+    d.getElementById('skip').click(); const rows = () => d.getElementById('rows').textContent, first = rows(); ok('results list all 26', d.querySelectorAll('#rows tr').length === 26);
+    ok('results come from the simulation', w.DERBY.race.runners.every(r => { const c = go(r.name, BRAINS[r.name].brains.final, Sim.makeFloor('mixed', 7), 7, 40, c => c.finish === null && !c.fell); return r.out ? c.fell && Math.abs(c.fellAt - r.c.fellAt) < 1e-9 : r.c.finish === c.finish; }));
+    d.getElementById('go').click(); ok('replay starts again', w.DERBY.race.t < 0.2); d.getElementById('skip').click(); ok('replay gives the same results', rows() === first);
+    const wins = {}; let fin = 0, N = 0; for (const k of KINDS) for (let s = 1; s <= 3; s++) { const r = new w.DERBY.Race(k, s); while (!r.over) r.step(); const o = r.order(); wins[o[0].name] = (wins[o[0].name] || 0) + 1; fin += r.runners.filter(q => q.photo).length; N++; }
+    ok('winners vary over 18 races', Object.keys(wins).length > 1, JSON.stringify(wins) + ` average finishers ${(fin / N).toFixed(1)}`);
+    for (const n of ALPHABET) { w.location.hash = 'letter-' + n; await wait(30); for (let i = 0; i < 5; i++) w.DERBY.frame(0.1); ok(n + ' page opens', d.querySelector('#v-letter h1').textContent === 'Letter ' + n && d.querySelector('.chart') && d.title.startsWith('Letter ' + n)); }
+    d.getElementById('lgo').click(); for (let i = 0; i < 60 && w.DERBY.page.curve.length < 2; i++) await wait(250); ok('live teaching runs in a worker', w.DERBY.page.curve.length >= 2);
+    w.location.hash = 'letters'; await wait(50); ok('26 letters in the field', d.querySelectorAll('.field a').length === 26); ok('no page errors', !errs.length, errs.join());
+  },
+};
+(async () => { const g = new URLSearchParams(location.search).get('g'); try { await G[g](); } catch (e) { ok(g + ' crashed', false, e.stack); } fetch('/post/' + g, { method: 'POST', body: JSON.stringify(out) }); })();
+</script>

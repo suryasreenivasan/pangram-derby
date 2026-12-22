@@ -63,7 +63,7 @@
     if (race.over) aim = mode === 'fav' ? f.c.comX() : S.ROOM;
     if (calm.matches) aim = Math.round(aim / 3) * 3;
     camX += (aim - camX) * (calm.matches || race.tick === 0 ? 1 : 0.07);
-    D.room(cv, race.runners.map(r => ({ name: r.name, c: r.c, out: r.out, fav: r.name === fav })), race.floor, { x: camX, zoom: mode === 'fav' ? (phone ? 1.7 : 2.2) : 1, lane: AZ.indexOf(fav) }, { gap: phone ? 0.36 : 0.42 });
+    D.room(cv, race.runners.map(r => ({ name: r.name, c: r.c, out: r.out, fav: r.name === fav })), race.floor, { x: camX, zoom: mode === 'fav' ? (phone ? 1.7 : 2.2) : 1, lane: AZ.indexOf(fav) }, { gap: phone ? 0.36 : 0.42, slant: phone ? 0.2 : 0.4 });
   }
   function advance(dt) {
     acc = Math.min(acc + dt, 0.6);
@@ -117,7 +117,7 @@
   }
   const TRIES = [['first', 'Very first try'], ['early', 'After 5 generations'], ['middle', 'After 25 generations'], ['final', 'Finished walk']];
   const boards = S.makeFloor('boards', 0);
-  const outcome = t => t.time ? `crossed in ${t.time.toFixed(1)} s` : t.fell ? `fell at ${t.dist.toFixed(1)} m` : `got to ${t.dist.toFixed(1)} m in 30 s`;
+  const outcome = t => t.dist < -0.5 ? `went ${(-t.dist).toFixed(1)} m the wrong way` : t.time ? `crossed in ${t.time.toFixed(1)} s` : t.fell ? `fell at ${t.dist.toFixed(1)} m` : `got to ${t.dist.toFixed(1)} m in 30 s`;
   function openLetter(n) {
     const d = B[n], bp = S.blueprint(n), el = $('v-letter'), i = AZ.indexOf(n); closeLetter();
     const probe = new S.Creature(n, d.brains.final, boards, 0), strip = [], feet = []; let vmax = 0, x0 = 0;
@@ -126,12 +126,12 @@
     <h2>From first try to finished walk</h2>
     <div class="stage letter"><canvas id="tries" role="img" aria-label="${TRIES.map(([k, t]) => t + ' ' + outcome(d.tries[k])).join('; ')}"></canvas></div>
     <div class="bar"><button id="tplay" class="main">Play</button><span>${TRIES.map(([k, t]) => `${t}: ${outcome(d.tries[k])}.`).join(' ')}</span></div>
-    <div class="two"><div><h2>Learning curve</h2><p class="note">Metres covered in each ten-second try. Vertical lines mark the saved brains. From generation 41 on, half the tries are on bumpy or slippery floors.</p>${chart(d.curve, [5, 25, d.gen], `Learning curve for ${n}: the best of 24 tries went from ${d.curve[0][0]} m in generation 1 to ${d.curve[d.curve.length - 1][0]} m in generation ${d.curve.length}`)}</div>
+    <div class="two"><div><h2>Learning curve</h2><p class="note">Metres covered in ten seconds, averaged over the floors tried. Vertical lines mark the saved brains. From generation 41 on, two of its three tries are on bumpy or slippery floors.</p>${chart(d.curve, [5, 25, d.gen], `Learning curve for ${n}: the best of 24 tries went from ${d.curve[0][0]} m in generation 1 to ${d.curve[d.curve.length - 1][0]} m in generation ${d.curve.length}`)}</div>
     <div><h2>How it moves</h2><p class="note">Three seconds of the finished walk, five pictures a second. Bars show which parts are pressing on the floor.</p><canvas id="gait" class="gait" role="img" aria-label="Stop-motion strip of ${n} walking, with footfall bars"></canvas></div></div>
     <dl class="facts"><div><dt>Parts</dt><dd>${bp.parts.length}</dd></div><div><dt>Muscles</dt><dd>${bp.joints.length}</dd></div><div><dt>Numbers in its brain</dt><dd>${bp.nParams}</dd></div><div><dt>Clock</dt><dd>${probe.freq.toFixed(1)} beats a second</dd></div><div><dt>Quickest second</dt><dd>${vmax.toFixed(2)} m/s</dd></div><div><dt>Tries before the final brain</dt><dd>${(d.gen * 24).toLocaleString('en')}</dd></div></dl>
     <div class="live"><h2>Teach ${n} yourself</h2><p>Start from a random brain and train it here, on your device. A different starting number gives a different history.</p>
     <div class="bar" style="padding-bottom:12px"><button id="lgo" class="main">Start teaching</button><label>Starting number <input id="lseed" type="number" min="1" max="99999" value="${1 + Math.floor(Math.random() * 999)}"></label><span id="lsay" role="status">Not started.</span></div>
-    <div class="two"><canvas id="lview" role="img" aria-label="The newest brain trying to walk"></canvas><div id="lchart"></div></div></div>`;
+    <div class="two" id="lwrap" hidden><canvas id="lview" role="img" aria-label="The newest brain trying to walk"></canvas><div id="lchart"></div></div></div>`;
     const p = page = { n, playing: !calm.matches, entries: null, t: 0, live: null, curve: [], worker: null, brain: null, cam: 0, lcam: 0 };
     const reset = () => { p.t = 0; p.cam = 0; p.entries = TRIES.map(([k, label]) => ({ name: n, c: new S.Creature(n, d.brains[k], boards, 0), label })); }; reset();
     p.reset = reset; const pb = $('tplay'), lab = () => { pb.textContent = p.playing ? 'Pause' : 'Play'; }; lab(); pb.onclick = () => { if (p.end) { p.end = false; reset(); p.playing = true; } else p.playing = !p.playing; lab(); }; p.lab = lab;
@@ -141,7 +141,7 @@
       if (p.worker && p.on) { p.worker.postMessage({ stop: 1 }); p.on = false; lgo.textContent = 'Keep teaching'; return; }
       if (p.worker) { p.worker.postMessage({ resume: 1 }); p.on = true; lgo.textContent = 'Pause'; return; }
       try { p.worker = new Worker('js/live-worker.js'); } catch (e) { $('lsay').textContent = 'Live teaching needs the page to be served over http, not opened as a file.'; return; }
-      p.on = true; lgo.textContent = 'Pause'; $('lseed').disabled = true; $('lsay').textContent = 'First generation…';
+      p.on = true; $('lwrap').hidden = false; lgo.textContent = 'Pause'; $('lseed').disabled = true; $('lsay').textContent = 'First generation…';
       p.worker.onerror = () => { $('lsay').textContent = 'Teaching stopped because of an error. Reload to try again.'; };
       p.worker.onmessage = e => {
         const m = e.data; p.curve.push([m.best, m.avg]); p.brain = m.brain; if (!p.live) p.live = new S.Creature(n, p.brain, boards, 0);
@@ -158,7 +158,11 @@
     const rows = bp.parts.length, floorY = 124, step = (w - 90) / Math.max(1, strip.length - 1), K = Math.min(78, step * 1.5 + 12);
     strip.forEach((s, i) => { c.save(); c.translate(45 + i * step - s.com * K, floorY); c.scale(K, -K); c.globalAlpha = 1; D.letter(c, n, s); c.restore(); });
     c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(0, floorY, w, 1.5);
-    const rh = Math.min(16, (h - floorY - 22) / rows); for (let r = 0; r < rows; r++) for (let k = 0; k < feet.length; k++) { c.fillStyle = feet[k][r] ? '#ffc928' : 'rgba(255,255,255,.1)'; c.fillRect(45 + k / feet.length * (w - 90), floorY + 14 + r * rh, (w - 90) / feet.length + 0.5, rh - 3); }
+    const rh = Math.min(16, (h - floorY - 22) / rows); const q = (w - 90) / feet.length;
+    for (let r = 0; r < rows; r++) {
+      const y = floorY + 14 + r * rh; c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(45, y, w - 90, rh - 3); c.fillStyle = '#ffc928';
+      for (let k = 0; k < feet.length; k++) if (feet[k][r]) { let e = k; while (e < feet.length && feet[e][r]) e++; c.fillRect(45 + k * q, y, (e - k) * q, rh - 3); k = e; }
+    }
   }
   function closeLetter() { if (page && page.worker) page.worker.terminate(); page = null; $('v-letter').innerHTML = ''; }
   function stepLetter(dt) {
@@ -169,7 +173,7 @@
   }
   function paintLetter() {
     const p = page, cv = $('tries'), aim = p.entries[3].c.comX(); p.cam += (aim - p.cam) * (calm.matches ? 1 : 0.1);
-    D.room(cv, p.entries, boards, { x: p.cam }, { gap: 1.45, wall: 0.5 });
+    D.room(cv, p.entries, boards, { x: p.cam }, { gap: 1.4, wall: 0.85 });
     if (p.live) { p.lcam += (p.live.comX() - p.lcam) * 0.1; D.room($('lview'), [{ name: p.n, c: p.live }], boards, { x: p.lcam }, { gap: 1.7, wall: 0.4 }); }
   }
 
