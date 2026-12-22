@@ -10,13 +10,17 @@ Every letter from A to Z is a small physical creature: stiff parts, hinges, and 
 
 Play it: https://suryasreenivasan.github.io/pangram-derby/
 
-- **Race** all 26 on bumps, ramps, a rumpled rug or slippery polish. Pick a favourite, follow it with the camera, replay the race, and see the photo finish.
-- **Open any letter** to watch its very first try beside its finished walk, with its learning curve and footfall pattern.
+- **Race** all 26 on bumps, ramps, a rumpled rug or slippery polish. Click a letter to back it, follow it with the camera, and see the slow-motion finish and the podium.
+- **Watch one letter learn.** A whole generation of 24 tries walks at once. Most flop, the best 12 light up, and they are blended into the parent of the next 24. Skip to generation 1, 5, 25 or the finished brain, at any speed.
+- **Watch all 26 learn** side by side, one room each, generation by generation.
+- **Open any letter** to see its very first try beside its finished walk, with its learning curve and footfall pattern.
 - **Teach a letter yourself.** Training runs live on your device, starting from a random brain.
 
-![All 26 letters racing across a bumpy floor, each in its own lane](docs/race.gif)
+![The race: K leads across the rug, with M, O and R behind it](docs/race.jpg)
 
-![The first try of X, its brain after 5 and 25 generations, and its finished walk](docs/letter-X.gif)
+![The training room: 24 copies of R in generation 5, the best 12 outlined and the rest greyed out](docs/training.jpg)
+
+![All 26 letters learning at once at generation 50](docs/wall.jpg)
 
 ## How it works
 
@@ -27,6 +31,10 @@ Play it: https://suryasreenivasan.github.io/pangram-derby/
 **Brains.** 25 to 65 numbers per letter. Thirty times a second the brain combines joint angles, floor contact, balance and a clock into one target angle per muscle. It can't see the floor ahead.
 
 **Learning.** [js/learn.js](js/learn.js) is an evolution strategy (separable CMA-ES). Each generation tries 24 variations of the current brain for 10 seconds each and shifts towards the ones that got furthest. The first 40 generations are on bare boards; after that, every brain is also tried on two new random floors per generation. Tipping past 60° ends a try, which keeps the letters upright and readable. O has no wrong way up, so it is allowed to roll.
+
+**Replays.** The training room shows the real training runs. Storing every brain would take tens of megabytes, so [data/replays.js](data/replays.js) keeps only the ranking of each generation (48 characters). The seed and the rankings are enough to rebuild every brain exactly. `dev/record.py` ran all 26 trainings again to make that file, and stopped if a single generation differed from the stored results.
+
+**Drawing.** The 3D view ([js/gfx/](js/gfx)) uses three.js. It only reads the simulation, so the same race number gives the same race with or without it. Faces, red muscles, dust and scuffs follow real contacts and real muscle effort. There are three quality levels and it steps down by itself when frames get slow. Without WebGL 2 the original flat view is used. *Motion: Calm* turns off the gliding camera, slow motion and confetti, and is the default if your system asks for reduced motion.
 
 **Races.** The race number seeds the floor, a starting drop of up to 3 cm, and where in its stride each letter begins. Nothing is scripted: the same race number always gives the same result, and a new one changes the order. It is not an even field: over 18 test races M won 13, R won 3 and K won 2, with about 16 letters finishing each time.
 
@@ -77,17 +85,18 @@ Together they crossed 208 of 312 exam floors. Five letters (A, F, K, M, X) cross
 
 ## Run it
 
-It is a static site with no build step and no dependencies.
+It is a static site with no build step and nothing to install. three.js is included in [vendor/three](vendor/three).
 
 ```
 python serve.py           # then open http://127.0.0.1:8852
 python dev/test.py        # all checks, in headless Edge or Chrome
 python dev/train.py K     # retrain a letter from scratch
+python dev/record.py K    # record that training run for the training room
 python dev/shoot.py K     # film the GIFs again (needs ffmpeg)
 ```
 
-The tests check that the same seed gives the same result, that your browser reproduces all 104 recorded training results bit for bit, that a walking letter never has more energy than its muscles put in, that nothing flies, sinks or comes apart, and that all 26 load, race and replay.
+The tests check that the same seed gives the same result, that your browser reproduces all 104 recorded training results bit for bit, that a walking letter never has more energy than its muscles put in, that nothing flies, sinks or comes apart, and that all 26 load, race and replay. They also rebuild sample generations of all 26 recorded runs and check that the ranking, the best and average distance and all four stored brains come out the same, and that a race drawn in 3D ends in exactly the same state as one that isn't drawn.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). three.js is also MIT, see [vendor/three/LICENSE](vendor/three/LICENSE).

@@ -56,7 +56,7 @@
   }
   function positions() {
     const o = race.order(); o.forEach((r, i) => { tiles[r.name].lastChild.textContent = r.out ? 'out' : i + 1; tiles[r.name].classList.toggle('out', r.out); });
-    const l = o[0]; $('clock').textContent = race.t.toFixed(1); $('leader').textContent = l.c.finish !== null ? `${l.name} won` : race.t < 0.5 ? 'Go' : `${l.name} leads`; return o;
+    const l = o[0]; $('clock').textContent = (race.over && l.c.finish !== null ? l.c.finish : race.t).toFixed(1); $('leader').textContent = l.c.finish !== null ? `${l.name} won` : race.t < 0.5 ? 'Go' : `${l.name} leads`; return o;
   }
   /* Which camera the 3D view uses; the flat view has only two. */
   const camMode = () => $('cam').value;

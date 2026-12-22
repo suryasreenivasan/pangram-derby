@@ -10,5 +10,5 @@ try:
         kind, body = s.q.get(timeout=600); d = json.loads(body) if kind == "letter" else sys.exit(body)
         if d["bad"]: sys.exit(f"{d['name']} does not repeat its stored run: {d['bad'][:5]}")
         data[d["name"]] = d["log"]; print(f"{time.time()-t:4.0f}s {d['name']} {len(d['log'])//48} generations, matches the stored curve and brains", flush=True)
-        tmp = out.with_suffix(".tmp"); tmp.write_text("self.REPLAYS=" + json.dumps(dict(sorted(data.items())), separators=(",", ":")) + ";\n", encoding="ascii"); tmp.replace(out)
+        tmp = out.with_suffix(".tmp"); tmp.write_text("self.REPLAYS=" + json.dumps(dict(sorted(data.items())), separators=(",", ":")) + ";\n", encoding="ascii", newline="\n"); tmp.replace(out)
 finally: s.close()

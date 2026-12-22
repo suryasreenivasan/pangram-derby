@@ -91,8 +91,11 @@
   <p>Thirty times a second the brain reads the letter’s own joint angles, which parts are touching the floor, how far it is tipping, and a ticking clock. It multiplies those by its numbers (weights) and gets a target for each muscle. It can’t see the floor, the finish line or the other letters.</p>
   <h2>Learning by trying</h2>
   <p>The first brain is random, so the first try is usually a twitch or a tumble. Then each generation makes 24 slightly different brains, gives each one ten seconds, and moves its best guess towards the ones that got furthest. The method is called an evolution strategy (separable CMA-ES). The score is distance, minus a little for wobbling and wasted effort. Tipping past 60° ends the try. O is the exception: it has no wrong way up, so it is allowed to roll.</p>
+  <p>The <a href="#training-K">training room</a> shows this happening. Those are the real training runs, not animations made for show: only the ranking of each generation is stored, and your browser rebuilds every brain from it and lets it walk again. Press “Train a new K live” there to start a new run from a random brain. J, L and U never learned to cross the room, and the training room shows that too.</p>
   <h2>Why races differ</h2>
   <p>The physics has no randomness, so the same race number on the same floor always ends the same way. The race number sets the bumps and slippery patches, a drop of up to 3 cm at the start, and where in its stride each letter begins. In a race, a letter that tips past 60° is out.</p>
+  <h2>What the 3D view adds</h2>
+  <p>Depth, light, faces, dust, the crowd and the podium are drawing only. The race itself is worked out in two dimensions, and the drawing reads it without changing it, so a race ends the same way in 3D, in the flat view, or with nothing drawn at all. Red muscles, dust and scuffs do follow the simulation: a muscle turns red when it is really pulling, and dust rises where a foot really lands or slides.</p>
   <h2>What to doubt</h2>
   <p>This is a flat, two-dimensional world. Letters never bump into each other, and their muscles don’t tire. The letters are not equally lucky with their bodies either: two legs beat one stem.</p>
 </section>

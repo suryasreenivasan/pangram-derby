@@ -134,7 +134,7 @@
       const cols = wide(), k = [W, cols].join(); if (!W) return; if (k !== wallKey) { wallKey = k; const rows = Math.ceil(26 / cols); stageEl.style.setProperty('--wall', Math.round((W / (cols * 11.75 + 0.3)) * (rows * 1.46 + 0.25)) + 'px'); }
       if (!wall.cells) return; const h = cv.clientHeight;
       if (Gfx.on) { const st = Gfx.stage; st.mount(box); const v = st.wall(cols); v.draw(calm.matches ? 0.016 : dt, wall.cells); const a = v.project(0, 0), b = v.project(1, 1), sx = b.x - a.x, sy = b.y - a.y;
-        wall.cells.forEach((q, i) => { const x = (a.x + (i % cols) * v.W * sx) * W, y = (a.y - Math.floor(i / cols) * v.Hh * sy) * h, d = q.out ? q.at : q.c.comX(); tagAt(i, x + 0.3 * sx * W, y + 0.2 * sy * h, `${q.name}\n${d >= S.ROOM ? '10 m' : m1(Math.max(0, d))}`, d >= S.ROOM ? 'far' : q.out ? 'down' : 'cell'); }); hideTags(26); }
+        wall.cells.forEach((q, i) => { const x = (a.x + (i % cols) * v.W * sx) * W, y = (a.y - Math.floor(i / cols) * v.Hh * sy) * h, d = q.out ? q.at : q.c.comX(); tagAt(i, x + 0.3 * sx * W, y - 0.14 * sy * h, `${q.name}\n${d >= S.ROOM ? '10 m' : m1(Math.max(0, d))}`, d >= S.ROOM ? 'far' : q.out ? 'down' : 'cell'); }); hideTags(26); }
       else if (!Gfx.waiting) { hideTags(0); D.room(cv, wall.cells, boards, { x: 5 }, { gap: 0.42, slant: W < 700 ? 0.2 : 0.4 }); }
       cut = false; return;
     }
