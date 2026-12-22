@@ -57,11 +57,11 @@
     }
   }
   const KINDS = ['boards', 'crumbs', 'rug', 'ramp', 'polish', 'mixed'];
-  /* The lesson plan: bare boards first, then a new random floor every generation as well. */
+  /* The lesson plan: bare boards first, then two new random floors every generation as well. */
   const boards = S.makeFloor('boards', 0);
   function lesson(gen, easy) {
     if (gen < easy) return [[boards, 0]];
-    return [[boards, gen], [S.makeFloor(KINDS[1 + gen % 5], 5000 + gen), gen + 1]];
+    return [[boards, gen], [S.makeFloor(KINDS[1 + gen % 5], 5000 + gen), gen + 1], [S.makeFloor(KINDS[1 + (gen + 2) % 5], 6000 + gen), gen + 2]];
   }
   g.Learn = { attempt, Learner, lesson, KINDS, TRY_SECONDS };
 })(typeof self !== 'undefined' ? self : globalThis);

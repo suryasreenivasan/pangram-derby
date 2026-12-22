@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pangram Derby: 26 letters taught themselves to walk. Now they race.</title>
+<meta name="description" content="Every letter from A to Z is a physical creature with joints and muscles. Each one learned to cross a room by trial and error. Pick a favourite and race them.">
+<meta name="theme-color" content="#ffc928">
+<meta property="og:title" content="Pangram Derby">
+<meta property="og:description" content="26 letters taught themselves to walk. Now they race.">
+<meta property="og:image" content="https://suryasreenivasan.github.io/pangram-derby/docs/card.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f5257'/%3E%3Cpath d='M7 28 L16 5 L25 28 M11 19 H21' stroke='%23ffc928' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the race</a>
+<header class="top">
+  <a class="mark" href="#race" aria-label="Pangram Derby, home"></a>
+  <nav aria-label="Main">
+    <a href="#race">Race</a><a href="#letters">Letters</a><a href="#how">How it works</a>
+    <button id="sound" class="plain" aria-pressed="true">Sound on</button>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+<section id="v-race">
+  <div class="intro">
+    <h1>26 letters taught themselves to walk. Now they race.</h1>
+    <p>Nobody animated them. Each letter has joints, muscles and a tiny brain that learned by trial and error.</p>
+  </div>
+  <div class="stage"><canvas id="race" role="img" aria-label="The race: 26 letters in 26 lanes"></canvas>
+    <div class="clock" aria-hidden="true"><b id="clock">0.0</b><span id="leader">Ready</span></div>
+  </div>
+  <div class="bar">
+    <button id="go" class="main">Start race</button>
+    <button id="skip">Skip to result</button>
+    <label>Floor <select id="floor"></select></label>
+    <label>Race no. <input id="seed" type="number" min="1" max="99999" value="1" inputmode="numeric"></label>
+    <button id="next">New race</button>
+    <label>Camera <select id="cam"><option value="pack">Leaders</option><option value="fav">My favourite</option></select></label>
+    <label>Speed <select id="speed"><option value=".25">¼×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+  </div>
+  <h2 id="favh">Pick your favourite</h2>
+  <div id="tiles" class="tiles" role="group" aria-labelledby="favh"></div>
+  <p id="say" class="say" role="status"></p>
+  <div id="results" hidden>
+    <h2>Photo finish</h2>
+    <p class="note">Each letter exactly as it was when its centre of mass crossed the line. Further left is earlier.</p>
+    <div class="scroll"><canvas id="photo" role="img" aria-label="Photo finish; the table below has the same results"></canvas></div>
+    <h2>Results</h2>
+    <div class="scroll"><table><thead><tr><th>Place</th><th>Letter</th><th>Time</th><th>Gap</th><th>What happened</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+</section>
+<section id="v-letters" hidden>
+  <h1>The field</h1>
+  <p>Choose a letter to see its first try, its finished walk and how it got from one to the other. Exam results come from 12 floors no letter trained on.</p>
+  <div id="field" class="field"></div>
+</section>
+<section id="v-letter" hidden></section>
+<section id="v-how" hidden class="prose">
+  <h1>How it works</h1>
+  <h2>A body in the shape of a letter</h2>
+  <p>Each letter is cut into two to five stiff parts joined by hinges. A hinge has a muscle that can pull towards an angle, with a strength limit in proportion to the letter’s weight, and a hard stop so the letter can’t fold out of shape. Everything else is gravity, friction and contact with the floor, worked out 120 times a second by a physics engine written for this project.</p>
+  <h2>A brain made of a few dozen numbers</h2>
+  <p>Thirty times a second the brain reads the letter’s own joint angles, which parts are touching the floor, how far it is tipping, and a ticking clock. It multiplies those by its numbers (weights) and gets a target for each muscle. It can’t see the floor, the finish line or the other letters.</p>
+  <h2>Learning by trying</h2>
+  <p>The first brain is random, so the first try is usually a twitch or a tumble. Then each generation makes 24 slightly different brains, gives each one ten seconds, and moves its best guess towards the ones that got furthest. The method is called an evolution strategy (separable CMA-ES). The score is distance, minus a little for wobbling and wasted effort. Tipping past 60° ends the try. O is the exception: it has no wrong way up, so it is allowed to roll.</p>
+  <h2>Why races differ</h2>
+  <p>The physics has no randomness, so the same race number on the same floor always ends the same way. The race number sets the bumps and slippery patches, a drop of up to 3 cm at the start, and where in its stride each letter begins. In a race, a letter that tips past 60° is out.</p>
+  <h2>What to doubt</h2>
+  <p>This is a flat, two-dimensional world. Letters never bump into each other, and their muscles don’t tire. The letters are not equally lucky with their bodies either: two legs beat one stem.</p>
+</section>
+</main>
+<footer><a href="https://github.com/suryasreenivasan/pangram-derby">Source code</a> <span>Made by Surya Sreenivasan. MIT licence.</span></footer>
+<noscript>Pangram Derby needs JavaScript to run the race.</noscript>
+<script src="js/letters.js"></script><script src="js/sim.js"></script><script src="js/learn.js"></script>
+<script src="data/brains.js"></script><script src="js/draw.js"></script><script src="js/sound.js"></script><script src="js/app.js"></script>
+</body>
+</html>

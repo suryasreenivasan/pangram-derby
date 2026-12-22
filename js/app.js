@@ -1,0 +1,194 @@
+(function () {
+  const S = Sim, D = Draw, $ = id => document.getElementById(id), AZ = ALPHABET, B = self.BRAINS || {};
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const LIMIT = 40;
+  const secs = t => t.toFixed(2) + ' s';
+  document.querySelector('.mark').innerHTML = D.svg('PANGRAM DERBY', D.INK);
+
+  /* ---------- the race ---------- */
+  class Race {
+    constructor(kind, seed) {
+      this.kind = kind; this.seed = seed; this.floor = S.makeFloor(kind, seed); this.t = 0; this.tick = 0; this.over = false; this.events = [];
+      this.runners = AZ.map(name => ({ name, c: new S.Creature(name, B[name] && B[name].brains.final, this.floor, seed), out: false, still: 0, photo: null, air: false }));
+    }
+    step() {
+      if (this.over) return; this.tick++; this.t = this.tick * S.DT; let busy = 0;
+      for (const r of this.runners) {
+        const c = r.c; if (r.done) continue; c.step();
+        if (c.finish !== null && !r.photo) { r.photo = D.snap(c); this.events.push(['finish', r.name]); }
+        if (c.fell && !r.out && c.finish === null) { r.out = true; c.muscles = false; r.at = c.comX(); this.events.push(['fall', r.name]); }
+        if (c.finish !== null && c.comX() > S.ROOM + 1) c.muscles = false;
+        if ((r.out && c.t > c.fellAt + 3) || (c.finish !== null && c.t > c.finish + 4)) r.done = true;
+        if (c.finish === null && !r.out) busy++;
+      }
+      if (!busy || this.t >= LIMIT) this.over = true;
+    }
+    order() { // finishers by time, then everyone else by distance
+      return this.runners.slice().sort((a, b) => {
+        const f = a.c.finish, k = b.c.finish;
+        if (f !== null && k !== null) return f - k || b.photo.com - a.photo.com;
+        if (f !== null) return -1; if (k !== null) return 1;
+        return (b.out ? b.at : b.c.comX()) - (a.out ? a.at : a.c.comX());
+      });
+    }
+  }
+  let race, running = false, fav = store.get('derby-fav'), camX = 0, acc = 0, prev = 0, shown = false;
+  if (!AZ.includes(fav)) fav = 'S';
+  const params = new URLSearchParams(location.search);
+  for (const k in S.FLOORS) $('floor').add(new Option(S.FLOORS[k], k));
+  $('floor').value = S.FLOORS[params.get('floor')] ? params.get('floor') : 'mixed';
+  $('seed').value = Math.max(1, Math.min(99999, parseInt(params.get('race'), 10) || 1));
+  const tiles = {};
+  for (const n of AZ) {
+    const b = document.createElement('button'); b.className = 'tile'; b.innerHTML = D.svg(n) + '<span>–</span>'; b.setAttribute('aria-label', 'Favourite ' + n);
+    b.onclick = () => { fav = n; store.set('derby-fav', n); marks(); if (!running) say(`${n} is your favourite.`); if (race.over) table(); paint(); }; tiles[n] = b; $('tiles').append(b);
+  }
+  const say = t => { $('say').textContent = t; };
+  function marks() { for (const n of AZ) tiles[n].setAttribute('aria-pressed', n === fav); }
+  function setup() {
+    const seed = Math.max(1, Math.min(99999, parseInt($('seed').value, 10) || 1)); $('seed').value = seed;
+    race = new Race($('floor').value, seed); running = false; camX = 0; acc = 0; shown = false; $('results').hidden = true; $('go').textContent = 'Start race'; $('skip').disabled = false;
+    for (const n of AZ) { tiles[n].lastChild.textContent = '–'; tiles[n].classList.remove('out'); }
+    $('clock').textContent = '0.0'; $('leader').textContent = 'Ready'; marks(); paint();
+  }
+  function positions() {
+    const o = race.order(); o.forEach((r, i) => { tiles[r.name].lastChild.textContent = r.out ? 'out' : i + 1; tiles[r.name].classList.toggle('out', r.out); });
+    const l = o[0]; $('clock').textContent = race.t.toFixed(1); $('leader').textContent = l.c.finish !== null ? `${l.name} won` : race.t < 0.5 ? 'Go' : `${l.name} leads`; return o;
+  }
+  function paint() {
+    const cv = $('race'); if (!cv.clientWidth) return;
+    const phone = cv.clientWidth < 700, mode = $('cam').value, f = race.runners[AZ.indexOf(fav)];
+    let aim = 0; if (mode === 'fav') aim = f.c.comX(); else { const xs = race.runners.filter(r => !r.out && r.c.finish === null).map(r => r.c.comX()).sort((a, b) => b - a); aim = xs.length ? xs[Math.min(3, xs.length - 1)] : S.ROOM; }
+    if (race.over) aim = mode === 'fav' ? f.c.comX() : S.ROOM;
+    if (calm.matches) aim = Math.round(aim / 3) * 3;
+    camX += (aim - camX) * (calm.matches || race.tick === 0 ? 1 : 0.07);
+    D.room(cv, race.runners.map(r => ({ name: r.name, c: r.c, out: r.out, fav: r.name === fav })), race.floor, { x: camX, zoom: mode === 'fav' ? (phone ? 1.7 : 2.2) : 1, lane: AZ.indexOf(fav) }, { gap: phone ? 0.36 : 0.42 });
+  }
+  function advance(dt) {
+    acc = Math.min(acc + dt, 0.6);
+    while (acc >= S.DT && !race.over) {
+      acc -= S.DT; race.step();
+      if (race.tick % 6 === 0) for (const r of race.runners) { let on = 0; for (const v of r.c.touch) on += v; if (on && r.air) Sound.step(r.name); r.air = !on; }
+      for (const [e, n] of race.events.splice(0)) if (e === 'fall') Sound.fall(); else Sound.bell(race.order()[0].name === n);
+    }
+  }
+  function finish() {
+    running = false; shown = true; $('go').textContent = 'Replay'; $('skip').disabled = true; const o = positions(), i = o.findIndex(r => r.name === fav), r = o[i];
+    const won = o[0].c.finish !== null ? `${o[0].name} wins in ${secs(o[0].c.finish)}.` : 'Nobody made it across.';
+    say(won + (i ? ` Your favourite, ${fav}, ` + (r.c.finish !== null ? `came ${ordinal(i + 1)}.` : r.out ? `fell at ${r.at.toFixed(1)} m.` : `ran out of time at ${r.c.comX().toFixed(1)} m.`) : ' That was your favourite!'));
+    $('results').hidden = false; table(); photo(o); paint();
+  }
+  const ordinal = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  function table() {
+    const o = race.order(), t0 = o[0].c.finish;
+    $('rows').innerHTML = o.map((r, i) => { const t = r.c.finish; return `<tr class="${r.name === fav ? 'fav' : ''}"><td>${t !== null ? i + 1 : '–'}</td><td><a href="#letter-${r.name}">${r.name}</a></td><td>${t !== null ? secs(t) : ''}</td><td>${t !== null && i ? '+' + (t - t0).toFixed(2) : ''}</td><td>${t !== null ? 'Crossed the room' : r.out ? `Fell at ${r.at.toFixed(1)} m` : `Out of time at ${r.c.comX().toFixed(1)} m`}</td></tr>`; }).join('');
+  }
+  function photo(o) {
+    const fin = o.filter(r => r.photo), cv = $('photo'); if (!fin.length) { cv.style.width = '100%'; D.fit(cv); return; }
+    const K = 62, t0 = fin[0].c.finish, t1 = fin[fin.length - 1].c.finish, per = Math.max(46, Math.min(150, 1000 / Math.max(1, t1 - t0))), rows = 3; // px per second
+    const slot = []; const xs = fin.map(r => { let x = 60 + (r.c.finish - t0) * per, k = 0, best = 0; for (k = 0; k < rows; k++) if ((slot[k] || 0) <= x) { best = k; break; } if (k === rows) best = slot.indexOf(Math.min(...slot)); const at = Math.max(x, slot[best] || 0); slot[best] = at + 82; return [x, at, best]; });
+    cv.style.width = Math.max(cv.parentNode.clientWidth, Math.max(...xs.map(q => q[1])) + 60) + 'px'; const { c, w } = D.fit(cv);
+    c.clearRect(0, 0, w, 300); c.font = '600 13px "Segoe UI",system-ui,sans-serif'; c.textAlign = 'center';
+    fin.forEach((r, i) => { const [x, at, k] = xs[i], y = 82 + k * 90; c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 284); c.lineTo(x, 292); c.stroke();
+      c.save(); c.translate(at - r.photo.com * K, y - 10); c.scale(K, -K); D.letter(c, r.name, r.photo); c.restore(); c.fillStyle = '#fff'; c.fillText(r.c.finish.toFixed(2), at, y + 7); });
+  }
+  $('go').onclick = () => { Sound.unlock(); if (race.over) setup(); running = !running; $('go').textContent = running ? 'Pause' : 'Resume'; if (running) { say(''); $('v-race').querySelector('.stage').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } };
+  $('skip').onclick = () => { while (!race.over) race.step(); race.events.length = 0; camX = S.ROOM; finish(); };
+  $('next').onclick = () => { $('seed').value = 1 + Math.floor(Math.random() * 99999); setup(); say(`Race ${race.seed} on ${S.FLOORS[race.kind].toLowerCase()}.`); };
+  $('floor').onchange = $('seed').onchange = setup; $('cam').onchange = paint;
+  const soundLabel = () => { $('sound').textContent = Sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', Sound.on); };
+  $('sound').onclick = () => { Sound.toggle(); if (Sound.on) Sound.unlock(); soundLabel(); }; soundLabel();
+
+  /* ---------- the field ---------- */
+  const verdict = d => d.test.crossed === d.test.of ? `Crossed all ${d.test.of} exam floors` : d.test.crossed ? `Crossed ${d.test.crossed} of ${d.test.of} exam floors` : 'Never crossed an exam floor';
+  $('field').innerHTML = AZ.map(n => B[n] ? `<a href="#letter-${n}" aria-label="Letter ${n}">${D.svg(n, null, true)}${verdict(B[n])}${B[n].test.time ? `, about ${B[n].test.time.toFixed(1)} s` : ''}</a>` : '').join('');
+
+  /* ---------- one letter ---------- */
+  let page = null;
+  function chart(curve, marksAt, label) {
+    const W = 560, H = 270, l = 40, r = 96, t = 14, b = 34, n = Math.max(curve.length, 2), top = Math.max(12, Math.ceil(Math.max(...curve.map(p => p[0])) / 4) * 4);
+    const X = i => l + (W - l - r) * i / (n - 1), Y = v => t + (H - t - b) * (1 - Math.max(0, v) / top), line = k => curve.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p[k]).toFixed(1)).join('');
+    const end = curve[curve.length - 1]; let ya = Y(end[0]), yb = Y(end[1]); if (yb - ya < 15) yb = ya + 15;
+    let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}"><g fill="#1c1b3a" stroke="none">`;
+    for (let v = 0; v <= top; v += 4) s += `<rect x="${l}" y="${Y(v)}" width="${W - l - r}" height="1" opacity=".18"/><text x="${l - 8}" y="${Y(v) + 4}" text-anchor="end">${v}${v ? '' : ' m'}</text>`;
+    for (const g of marksAt) if (g <= n) s += `<rect x="${X(g - 1)}" y="${t}" width="1" height="${H - t - b}" opacity=".45"/><text x="${X(g - 1)}" y="${H - 16}" text-anchor="middle">${g}</text>`;
+    return s + `<text x="${(l + W - r) / 2}" y="${H - 1}" text-anchor="middle">Generation</text><text x="${W - r + 8}" y="${ya + 4}" font-weight="700">Best of 24</text><text x="${W - r + 8}" y="${yb + 4}">Average</text></g><path d="${line(1)}" fill="none" stroke="#1c1b3a" stroke-width="1.6" stroke-dasharray="4 3"/><path d="${line(0)}" fill="none" stroke="#c4321a" stroke-width="2.6"/></svg>`;
+  }
+  const TRIES = [['first', 'Very first try'], ['early', 'After 5 generations'], ['middle', 'After 25 generations'], ['final', 'Finished walk']];
+  const boards = S.makeFloor('boards', 0);
+  const outcome = t => t.time ? `crossed in ${t.time.toFixed(1)} s` : t.fell ? `fell at ${t.dist.toFixed(1)} m` : `got to ${t.dist.toFixed(1)} m in 30 s`;
+  function openLetter(n) {
+    const d = B[n], bp = S.blueprint(n), el = $('v-letter'), i = AZ.indexOf(n); closeLetter();
+    const probe = new S.Creature(n, d.brains.final, boards, 0), strip = [], feet = []; let vmax = 0, x0 = 0;
+    for (let k = 0; k < 120 * 6 && !probe.fell; k++) { probe.step(); if (k % 120 === 119) { vmax = Math.max(vmax, probe.comX() - x0); x0 = probe.comX(); } if (k >= 240 && k < 600) { if (k % 24 === 0) strip.push(D.snap(probe)); feet.push(Array.from(probe.touch)); } }
+    el.innerHTML = `<div class="lh">${D.svg(n, D.INK)}<div><h1>Letter ${n}</h1><p>${verdict(d)}${d.test.crossed ? `, in ${d.test.time.toFixed(1)} s on average` : ''}.${d.test.falls ? ` It fell on ${d.test.falls}.` : ''}</p></div><div class="pager"><a href="#letter-${AZ[(i + 25) % 26]}">← ${AZ[(i + 25) % 26]}</a><a href="#letters">All letters</a><a href="#letter-${AZ[(i + 1) % 26]}">${AZ[(i + 1) % 26]} →</a></div></div>
+    <h2>From first try to finished walk</h2>
+    <div class="stage letter"><canvas id="tries" role="img" aria-label="${TRIES.map(([k, t]) => t + ' ' + outcome(d.tries[k])).join('; ')}"></canvas></div>
+    <div class="bar"><button id="tplay" class="main">Play</button><span>${TRIES.map(([k, t]) => `${t}: ${outcome(d.tries[k])}.`).join(' ')}</span></div>
+    <div class="two"><div><h2>Learning curve</h2><p class="note">Metres covered in each ten-second try. Vertical lines mark the saved brains. From generation 41 on, half the tries are on bumpy or slippery floors.</p>${chart(d.curve, [5, 25, d.gen], `Learning curve for ${n}: the best of 24 tries went from ${d.curve[0][0]} m in generation 1 to ${d.curve[d.curve.length - 1][0]} m in generation ${d.curve.length}`)}</div>
+    <div><h2>How it moves</h2><p class="note">Three seconds of the finished walk, five pictures a second. Bars show which parts are pressing on the floor.</p><canvas id="gait" class="gait" role="img" aria-label="Stop-motion strip of ${n} walking, with footfall bars"></canvas></div></div>
+    <dl class="facts"><div><dt>Parts</dt><dd>${bp.parts.length}</dd></div><div><dt>Muscles</dt><dd>${bp.joints.length}</dd></div><div><dt>Numbers in its brain</dt><dd>${bp.nParams}</dd></div><div><dt>Clock</dt><dd>${probe.freq.toFixed(1)} beats a second</dd></div><div><dt>Quickest second</dt><dd>${vmax.toFixed(2)} m/s</dd></div><div><dt>Tries before the final brain</dt><dd>${(d.gen * 24).toLocaleString('en')}</dd></div></dl>
+    <div class="live"><h2>Teach ${n} yourself</h2><p>Start from a random brain and train it here, on your device. A different starting number gives a different history.</p>
+    <div class="bar" style="padding-bottom:12px"><button id="lgo" class="main">Start teaching</button><label>Starting number <input id="lseed" type="number" min="1" max="99999" value="${1 + Math.floor(Math.random() * 999)}"></label><span id="lsay" role="status">Not started.</span></div>
+    <div class="two"><canvas id="lview" role="img" aria-label="The newest brain trying to walk"></canvas><div id="lchart"></div></div></div>`;
+    const p = page = { n, playing: !calm.matches, entries: null, t: 0, live: null, curve: [], worker: null, brain: null, cam: 0, lcam: 0 };
+    const reset = () => { p.t = 0; p.cam = 0; p.entries = TRIES.map(([k, label]) => ({ name: n, c: new S.Creature(n, d.brains[k], boards, 0), label })); }; reset();
+    p.reset = reset; const pb = $('tplay'), lab = () => { pb.textContent = p.playing ? 'Pause' : 'Play'; }; lab(); pb.onclick = () => { if (p.end) { p.end = false; reset(); p.playing = true; } else p.playing = !p.playing; lab(); }; p.lab = lab;
+    gait($('gait'), n, strip, feet, bp);
+    const lgo = $('lgo');
+    lgo.onclick = () => {
+      if (p.worker && p.on) { p.worker.postMessage({ stop: 1 }); p.on = false; lgo.textContent = 'Keep teaching'; return; }
+      if (p.worker) { p.worker.postMessage({ resume: 1 }); p.on = true; lgo.textContent = 'Pause'; return; }
+      try { p.worker = new Worker('js/live-worker.js'); } catch (e) { $('lsay').textContent = 'Live teaching needs the page to be served over http, not opened as a file.'; return; }
+      p.on = true; lgo.textContent = 'Pause'; $('lseed').disabled = true; $('lsay').textContent = 'First generation…';
+      p.worker.onerror = () => { $('lsay').textContent = 'Teaching stopped because of an error. Reload to try again.'; };
+      p.worker.onmessage = e => {
+        const m = e.data; p.curve.push([m.best, m.avg]); p.brain = m.brain; if (!p.live) p.live = new S.Creature(n, p.brain, boards, 0);
+        $('lchart').innerHTML = chart(p.curve, [m.gen], 'Learning curve of the letter you are teaching');
+        if (m.gen === 1 || m.gen % 10 === 0) $('lsay').textContent = `Generation ${m.gen}, ${m.gen * 24} tries. Best reached ${m.best.toFixed(1)} m.`;
+        if (m.gen >= 300) { p.worker.postMessage({ stop: 1 }); p.on = false; lgo.disabled = true; lgo.textContent = 'Finished'; }
+      };
+      p.worker.postMessage({ start: 1, name: n, seed: parseInt($('lseed').value, 10) || 1 });
+    };
+    paintLetter();
+  }
+  function gait(cv, n, strip, feet, bp) {
+    const { c, w, h } = D.fit(cv); if (!strip.length) { c.fillStyle = '#fff'; c.font = '16px "Segoe UI",sans-serif'; c.fillText('It fell before it got going.', 16, 40); return; }
+    const rows = bp.parts.length, floorY = 124, step = (w - 90) / Math.max(1, strip.length - 1), K = Math.min(78, step * 1.5 + 12);
+    strip.forEach((s, i) => { c.save(); c.translate(45 + i * step - s.com * K, floorY); c.scale(K, -K); c.globalAlpha = 1; D.letter(c, n, s); c.restore(); });
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(0, floorY, w, 1.5);
+    const rh = Math.min(16, (h - floorY - 22) / rows); for (let r = 0; r < rows; r++) for (let k = 0; k < feet.length; k++) { c.fillStyle = feet[k][r] ? '#ffc928' : 'rgba(255,255,255,.1)'; c.fillRect(45 + k / feet.length * (w - 90), floorY + 14 + r * rh, (w - 90) / feet.length + 0.5, rh - 3); }
+  }
+  function closeLetter() { if (page && page.worker) page.worker.terminate(); page = null; $('v-letter').innerHTML = ''; }
+  function stepLetter(dt) {
+    const p = page; if (p.playing) { p.acc = Math.min((p.acc || 0) + dt, 0.3);
+      while (p.acc >= S.DT) { p.acc -= S.DT; p.t += S.DT; for (const e of p.entries) { const c = e.c; if (c.t < 30 && !(e.out && c.t > c.fellAt + 2) && c.comX() < S.ROOM + 1.2) { c.step(); if (c.fell && !e.out && c.finish === null) { e.out = true; c.muscles = false; } } } }
+      if (p.t > 30 || p.entries[3].c.comX() >= S.ROOM + 1.2 && p.t > 14) { p.playing = false; p.end = true; p.lab(); $('tplay').textContent = 'Play again'; } }
+    if (p.live) { p.lacc = Math.min((p.lacc || 0) + dt, 0.3); while (p.lacc >= S.DT) { p.lacc -= S.DT; p.live.step(); } if (p.live.fell || p.live.t > 9) { p.live = new S.Creature(p.n, p.brain, boards, 0); p.lcam = 0; } }
+  }
+  function paintLetter() {
+    const p = page, cv = $('tries'), aim = p.entries[3].c.comX(); p.cam += (aim - p.cam) * (calm.matches ? 1 : 0.1);
+    D.room(cv, p.entries, boards, { x: p.cam }, { gap: 1.45, wall: 0.5 });
+    if (p.live) { p.lcam += (p.live.comX() - p.lcam) * 0.1; D.room($('lview'), [{ name: p.n, c: p.live }], boards, { x: p.lcam }, { gap: 1.7, wall: 0.4 }); }
+  }
+
+  /* ---------- pages and the clock ---------- */
+  function route(first) {
+    let h = location.hash.slice(1) || 'race'; const m = /^letter-([A-Z])$/.exec(h); if (h === 'main') return; if (!m && !['race', 'letters', 'how'].includes(h)) h = 'race';
+    if (h !== 'race' && running) { running = false; $('go').textContent = 'Resume'; }
+    for (const v of ['race', 'letters', 'letter', 'how']) $('v-' + v).hidden = v !== (m ? 'letter' : h);
+    document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + (m ? 'letters' : h); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if (m && B[m[1]]) openLetter(m[1]); else closeLetter();
+    document.title = (m ? `Letter ${m[1]} · ` : h === 'letters' ? 'The field · ' : h === 'how' ? 'How it works · ' : '') + 'Pangram Derby';
+    if (first !== true) { scrollTo(0, 0); $('main').focus({ preventScroll: true }); } if (h === 'race') paint();
+  }
+  function frame(dt) {
+    if (running) { advance(dt * +$('speed').value); if (race.tick) positions(); paint(); if (race.over) finish(); }
+    if (page) { stepLetter(dt); paintLetter(); }
+  }
+  function loop(now) { frame(Math.min(0.1, (now - prev) / 1000 || 0)); prev = now; requestAnimationFrame(loop); }
+  addEventListener('hashchange', route); addEventListener('resize', () => { if (!$('v-race').hidden) { paint(); if (shown) photo(race.order()); } });
+  setup(); route(true); requestAnimationFrame(loop);
+  self.DERBY = { Race, frame, get race() { return race; }, get page() { return page; } }; // used by dev/ checks
+})();

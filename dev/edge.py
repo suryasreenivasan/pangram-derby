@@ -23,16 +23,21 @@ class Server:
     def open(self, page, size="1280,900"):
         exe = next(b for b in BROWSERS if os.path.exists(b) or shutil.which(b))
         d = tempfile.mkdtemp(prefix="pangram")
-        p = subprocess.Popen([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--mute-audio", "--disable-background-timer-throttling",
+        p = subprocess.Popen([exe, "--headless=new", "--disable-gpu", "--no-first-run", "--mute-audio", "--disable-extensions", "--disable-component-update", "--disk-cache-size=1000000", "--disable-background-timer-throttling",
             "--disable-renderer-backgrounding", f"--window-size={size}", f"--user-data-dir={d}", f"http://127.0.0.1:{self.port}/{page}"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.procs.append((p, d))
     def close(self):
         for p, d in self.procs:
-            if os.name == "nt": subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+            # Edge relaunches itself under a new PID, so find it by the profile folder that only we use.
+            if os.name == "nt": subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' or Name='chrome.exe'\" | "
+                f"Where-Object {{ $_.CommandLine -match '{os.path.basename(d)}' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"], capture_output=True)
             else: p.kill()
-        time.sleep(.5)
-        for _, d in self.procs: shutil.rmtree(d, ignore_errors=True)
+        for _, d in self.procs:
+            for _ in range(20):
+                shutil.rmtree(d, ignore_errors=True)
+                if not os.path.exists(d): break
+                time.sleep(.25)
         self.http.shutdown()
 
 if __name__ == "__main__":

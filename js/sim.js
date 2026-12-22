@@ -4,7 +4,7 @@
    Letters move only through joint muscles, gravity, friction and contact. */
 (function (g) {
   const DT = 1 / 120, GRAV = 9.8, HALF = 0.085, DENSITY = 2, ITER = 12, RELAX = 4;
-  const STRENGTH = 3.2;        // muscle torque limit, N·m per kg of letter
+  const STRENGTH = 3.6;        // muscle torque limit, N·m per kg of letter
   const MAX_JOINT_SPEED = 9;   // rad/s
   const CTRL_EVERY = 4;        // the brain thinks 30 times a second
   const PI = 3.141592653589793, TAU = 2 * PI;
@@ -40,14 +40,14 @@
     const at = x => Math.round((x - X0) / CELL);
     const kinds = ['crumbs', 'rug', 'ramp', 'polish'];
     const section = (k, a, b) => {
-      if (k === 'crumbs') for (let x = a; x < b; x += 0.5 + r() * 0.9) h[at(x)] += 0.02 + r() * 0.035;
+      if (k === 'crumbs') for (let x = a; x < b; x += 0.5 + r() * 0.9) h[at(x)] += 0.015 + r() * 0.025;
       if (k === 'rug') for (let x = a; x < b - 0.7; x += 0.9 + r() * 0.8) {
         const top = 0.03 + r() * 0.04, i = at(x);
         for (let j = 0; j <= 6; j++) h[i + j] += top * (0.5 - 0.5 * cos(TAU * j / 6));
       }
-      if (k === 'ramp') { const top = 0.1 + r() * 0.12, i = at(a), n = Math.round((b - a) / CELL);
+      if (k === 'ramp') { const top = 0.08 + r() * 0.08, i = at(a), n = Math.round((b - a) / CELL);
         for (let j = 0; j <= n; j++) h[i + j] += top * Math.min(1, 3 * j / n, 3 * (n - j) / n); }
-      if (k === 'polish') for (let x = a; x < b; x += 1.2 + r() * 1.2) { const n = 4 + Math.floor(r() * 6); for (let j = 0; j < n; j++) mu[at(x) + j] = 0.42; }
+      if (k === 'polish') for (let x = a; x < b; x += 1.2 + r() * 1.2) { const n = 4 + Math.floor(r() * 6); for (let j = 0; j < n; j++) mu[at(x) + j] = 0.5; }
     };
     if (kind === 'mixed') for (let s = 0; s < 3; s++) section(kinds[Math.floor(r() * 4)], 1.6 + s * 2.8, 4 + s * 2.8);
     else if (kind === 'ramp') { section('ramp', 2 + r(), 5); section('ramp', 6, 8.5 + r() * 0.8); }

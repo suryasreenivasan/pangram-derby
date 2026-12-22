@@ -27,5 +27,5 @@ onmessage = e => {
   const brains = { ...best.saves, final: best.keep.q }, c = run(name, brains.final, boards, 0), tries = {};
   for (const k in brains) { const t = run(name, brains[k], boards, 0); tries[k] = { dist: r2(Math.min(10, t.comX())), time: t.finish && r2(t.finish), fell: t.fell && t.finish === null, hash: t.hash() }; }
   const { rank, ...test } = exam(name, brains.final, TEST);
-  postMessage({ name, seed: best.seed, seeds: seeds.length, gen: best.keep.gen, gens, perGen: 24, curve: best.curve, brains, tries, test });
+  postMessage({ name, seed: best.seed, seeds: seeds.length, gen: best.keep.gen, gens, perGen: 24, valid: r2(best.keep.x.rank), curve: best.curve, brains, tries, test });
 };
