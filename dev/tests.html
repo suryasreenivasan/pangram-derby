@@ -1,4 +1,4 @@
-<!doctype html><title>tests</title><script src="../js/letters.js"></script><script src="../js/sim.js"></script><script src="../js/learn.js"></script><script src="../data/brains.js"></script>
+<!doctype html><title>tests</title><body><script src="../js/letters.js"></script><script src="../js/sim.js"></script><script src="../js/learn.js"></script><script src="../data/brains.js"></script>
 <script>
 /* One group per page (?g=...), so dev/test.py can run them side by side. */
 const out = [], ok = (n, v, x = '') => out.push([!!v, n, String(x)]), boards = Sim.makeFloor('boards', 0);
@@ -47,5 +47,5 @@ const G = {
     w.location.hash = 'letters'; await wait(50); ok('26 letters in the field', d.querySelectorAll('.field a').length === 26); ok('no page errors', !errs.length, errs.join());
   },
 };
-(async () => { const g = new URLSearchParams(location.search).get('g'); try { await G[g](); } catch (e) { ok(g + ' crashed', false, e.stack); } fetch('/post/' + g, { method: 'POST', body: JSON.stringify(out) }); })();
+(async () => { const g = new URLSearchParams(location.search).get('g'); try { await G[g](); } catch (e) { ok(g + ' crashed', false, e.stack + ' | scripts: ' + performance.getEntriesByType('resource').map(r => r.name.split('/').pop() + ' ' + r.responseStatus + ' ' + r.decodedBodySize).join(', ')); } fetch('/post/' + g, { method: 'POST', body: JSON.stringify(out) }); })();
 </script>

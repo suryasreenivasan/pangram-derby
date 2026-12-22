@@ -16,7 +16,10 @@ class Server:
                 body = s.rfile.read(int(s.headers["Content-Length"])).decode()
                 s.send_response(204); s.send_header("Content-Length", "0"); s.end_headers()
                 q.put((s.path.rsplit("/", 1)[1], body))
-        self.http = http.server.ThreadingHTTPServer(("127.0.0.1", port), H)
+        class T(http.server.ThreadingHTTPServer):
+            request_queue_size = 128  # the default of 5 refuses connections when several pages load at once
+            def handle_error(s, *a): pass  # browsers drop idle connections when they close
+        self.http = T(("127.0.0.1", port), H)
         self.port = self.http.server_address[1]
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
         self.procs = []
