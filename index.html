@@ -17,17 +17,22 @@
 <header class="top">
   <a class="mark" href="#race" aria-label="Pangram Derby, home"></a>
   <nav aria-label="Main">
-    <a href="#race">Race</a><a href="#letters">Letters</a><a href="#how">How it works</a>
+    <a href="#race">Race</a><a href="#training">Training</a><a href="#letters">Letters</a><a href="#how">How it works</a>
     <button id="sound" class="plain" aria-pressed="true">Sound on</button>
   </nav>
 </header>
 <main id="main" tabindex="-1">
 <section id="v-race">
   <div class="intro">
-    <h1>26 letters taught themselves to walk. Now they race.</h1>
-    <p>Nobody animated them. Each letter has joints, muscles and a tiny brain that learned by trial and error.</p>
+    <div><h1>26 letters taught themselves to walk. Now they race.</h1>
+    <p>Nobody animated them. Each letter has joints, muscles and a tiny brain that learned by trial and error.</p></div>
+    <nav class="doors" aria-label="Race or training"><a href="#race">The race</a><a href="#training">Watch one learn</a><a href="#everyone">Watch all 26 learn</a></nav>
   </div>
-  <div class="stage"><canvas id="race" role="img" aria-label="The race: 26 letters in 26 lanes"></canvas>
+  <div class="stage"><canvas id="race" role="img" aria-label="The race: 26 letters in 26 lanes"></canvas><div id="race3" class="three"></div>
+    <span id="tagl" class="tag" hidden aria-hidden="true"></span><span id="tagf" class="tag mine" hidden aria-hidden="true"></span>
+    <ol id="top" class="top5" aria-hidden="true"></ol>
+    <div class="track" aria-hidden="true"><span>Start</span><div id="strip"></div><span>10 m</span></div>
+    <div class="hint"><button id="go2" class="main">Start race</button><span aria-hidden="true">Click a letter to back it</span></div>
     <div class="clock" aria-hidden="true"><b id="clock">0.0</b><span id="leader">Ready</span></div>
   </div>
   <div class="bar">
@@ -36,8 +41,10 @@
     <label>Floor <select id="floor"></select></label>
     <label>Race no. <input id="seed" type="number" min="1" max="99999" value="1" inputmode="numeric"></label>
     <button id="next">New race</button>
-    <label>Camera <select id="cam"><option value="pack">Leaders</option><option value="fav">My favourite</option></select></label>
+    <label>Camera <select id="cam"><option value="pack">Follow the action</option><option value="fav">My favourite</option><option value="all">Whole room</option></select></label>
     <label>Speed <select id="speed"><option value=".25">¼×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <label>Graphics <select id="gfx"></select></label>
+    <label>Motion <select id="motion"><option value="full">Full</option><option value="calm">Calm</option></select></label>
   </div>
   <h2 id="favh">Pick your favourite</h2>
   <div id="tiles" class="tiles" role="group" aria-labelledby="favh"></div>
@@ -49,6 +56,26 @@
     <h2>Results</h2>
     <div class="scroll"><table><thead><tr><th>Place</th><th>Letter</th><th>Time</th><th>Gap</th><th>What happened</th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
+</section>
+<section id="v-training" hidden>
+  <div class="intro">
+    <div><h1>Watch them learn</h1>
+    <p>24 slightly different copies of a letter get ten seconds each. The best 12 are blended into one brain, and the next 24 are copies of that, each changed a little at random. Nobody shows them how to walk.</p></div>
+    <nav class="doors" aria-label="Race or training"><a href="#race">The race</a><a href="#training">Watch one learn</a><a href="#everyone">Watch all 26 learn</a></nav>
+  </div>
+  <div class="stage train"><canvas id="room" role="img" aria-label="The training room"></canvas><div id="room3" class="three"></div>
+    <div class="gen"><b id="tgen">Generation 1</b><span id="tsay"></span></div>
+    <div id="ttags" aria-hidden="true"></div>
+    <div class="graph"><canvas id="tchart" role="img" aria-label="Learning curve"></canvas><input id="tslide" type="range" min="1" max="2" value="1" aria-label="Generation"></div>
+  </div>
+  <div class="bar">
+    <button id="tplay2" class="main">Pause</button>
+    <div class="seg" role="group" aria-label="Speed"><span>Speed</span><button data-speed=".5">½×</button><button data-speed="1">1×</button><button data-speed="4">4×</button><button data-speed="16">16×</button><button data-speed="0">Fastest</button></div>
+    <div class="seg" role="group" aria-label="Skip to generation"><span>Generation</span><button data-gen="1">1</button><button data-gen="5">5</button><button data-gen="25">25</button><button data-gen="end">Final</button></div>
+    <button id="tlive">Train a new one live</button>
+  </div>
+  <p id="tnote" class="say" role="status"></p>
+  <div id="tpick"><h2 id="tpickh">Choose a letter</h2><div id="ttiles" class="tiles" role="group" aria-labelledby="tpickh"></div></div>
 </section>
 <section id="v-letters" hidden>
   <h1>The field</h1>
@@ -73,6 +100,6 @@
 <footer><a href="https://github.com/suryasreenivasan/pangram-derby">Source code</a> <span>Made by Surya Sreenivasan. MIT licence.</span></footer>
 <noscript>Pangram Derby needs JavaScript to run the race.</noscript>
 <script src="js/letters.js"></script><script src="js/sim.js"></script><script src="js/learn.js"></script>
-<script src="data/brains.js"></script><script src="js/draw.js"></script><script src="js/sound.js"></script><script src="js/app.js"></script>
+<script src="data/brains.js"></script><script src="js/draw.js"></script><script src="js/sound.js"></script><script src="js/gfx.js"></script><script src="js/train.js"></script><script src="js/app.js"></script>
 </body>
 </html>

@@ -24,23 +24,23 @@ const floorTex = k => texOf[k] || (texOf[k] = paint(k === 'polish' ? 512 : 1024,
 
 /* Lanes, metre lines, the chequered finish and pools of lamp light are drawn in the floor's own shader, so they stay crisp at any zoom. */
 function floorMaterial(kind, u, env) {
-  const m = new THREE.MeshStandardMaterial({ map: floorTex(kind), roughness: TEX[kind].rough, metalness: 0, envMap: env, envMapIntensity: kind === 'polish' ? 0.9 : 0.3 });
+  const m = new THREE.MeshStandardMaterial({ map: floorTex(kind), roughness: TEX[kind].rough, metalness: 0, envMap: env, envMapIntensity: kind === 'polish' ? 0.55 : 0.3 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { uSize: { value: TEX[kind].size } });
     s.vertexShader = 'attribute float gloss;varying float vGloss;varying vec3 vW;uniform float uSize;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=vec2(position.x,-position.z)/uSize;vW=position;vGloss=gloss;');
-    s.fragmentShader = 'varying float vGloss;varying vec3 vW;uniform float uHalf,uGap,uLit,uTrack;\nfloat ln(float d,float w){float a=fwidth(d);return 1.-smoothstep(w,w+a*1.2,abs(d));}\n' + s.fragmentShader
+    s.fragmentShader = 'varying float vGloss;varying vec3 vW;uniform float uHalf,uGap,uLit,uTrack;\nfloat ln(float d,float a,float w){a=max(a,1e-4);return (1.-smoothstep(w,w+a*1.2,abs(d)))*min(1.,w*3./a);}\n' + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         float z=vW.z,x=vW.x,inT=step(abs(z),uHalf);
         diffuseColor.rgb=mix(diffuseColor.rgb*.62,diffuseColor.rgb,max(inT,1.-uTrack));
         float lane=(z+uHalf)/uGap,li=floor(lane+.5),fade=clamp(1.-fwidth(lane)*3.,0.,1.);
         diffuseColor.rgb*=1.-.10*inT*uTrack*fade*step(.5,fract(lane*.5));
-        float a=ln((lane-li)*uGap,.012)*step(abs(z),uHalf+.02)*step(-1.7,x)*step(x,11.9)*.55*uTrack;
-        float mi=floor(x+.5);a=max(a,ln(x-mi,.008)*inT*step(.5,mi)*step(mi,9.5)*.22);a=max(a,ln(x,.035)*inT*.9);
+        float aw=fwidth(z),ax=fwidth(x);float a=ln((lane-li)*uGap,aw,.012)*step(abs(z),uHalf+.02)*step(-1.7,x)*step(x,11.9)*.34*uTrack;
+        float mi=floor(x+.5);a=max(a,ln(x-mi,ax,.008)*inT*step(.5,mi)*step(mi,9.5)*.22);a=max(a,ln(x,ax,.035)*inT*.9);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.97,.88),a);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.93,.95),vGloss*.30);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.62,.66),vGloss*.28);
         float fx=(x-${S.ROOM.toFixed(1)})/.17;if(fx>0.&&fx<3.&&inT>.5){vec2 g=vec2(fx,(z+uHalf)/(uGap/3.));float ck=mod(floor(g.x)+floor(g.y),2.);float blur=clamp(fwidth(g.y)*1.3-.3,0.,1.);ck=mix(ck,.5,blur);diffuseColor.rgb=mix(vec3(.012,.011,.045),vec3(.95),ck);}
         vec2 pq=vec2(mod(x+1.,4.)-2.,(abs(z)-uHalf*.45)*.75);float pool=exp(-dot(pq,pq)*.22);diffuseColor.rgb*=mix(1.,.66+.52*pool,uLit);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.07,vGloss);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,vGloss);');
   };
   m.customProgramCacheKey = () => 'floor'; return m;
 }
@@ -99,8 +99,8 @@ export class Venue {
     // back wall: a painted frieze with every letter in it
     const text = race ? 'THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG' : 'PRACTICE MAKES PERFECT';
     const wall = paint(4096, Math.round(4096 * tall / W), (c, w, h) => { const k = w / W, gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, P.top); gr.addColorStop(1, P.wall); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-      const fy = race ? 1.25 : 2.35, fh = race ? 1.3 : 1.35; c.fillStyle = P.trim; c.fillRect(0, fy * k, w, fh * k); c.fillStyle = SUN; c.fillRect(0, (fy - 0.1) * k, w, 0.1 * k); c.fillRect(0, (fy + fh) * k, w, 0.1 * k);
-      const size = race ? 0.78 : 0.8, probe = document.createElement('canvas').getContext('2d'), len = writeLetters(probe, text, 0, 0, size * k, INK); writeLetters(c, text, (w - len) / 2 + 2 * k, (fy + fh / 2 + size / 2) * k, size * k, P.write);
+      const fy = race ? 1.35 : 2.35, fh = race ? 0.95 : 1.35; c.fillStyle = P.trim; c.fillRect(0, fy * k, w, fh * k); c.fillStyle = SUN; c.fillRect(0, (fy - 0.1) * k, w, 0.1 * k); c.fillRect(0, (fy + fh) * k, w, 0.1 * k);
+      const probe = document.createElement('canvas').getContext('2d'), unit = writeLetters(probe, text, 0, 0, 100, INK) / 100, size = Math.min(0.8, (race ? 20.5 : 24) / unit), len = unit * size * k; writeLetters(c, text, (w - len) / 2 + (race ? 0.6 : 1) * k, (fy + fh / 2 + size / 2) * k, size * k, P.write);
       if (!race) { c.fillStyle = 'rgba(0,0,0,.12)'; for (let x = 0; x < W; x += 1) c.fillRect(x * k, (fy + fh + 0.1) * k, 0.5 * k, h); } }, { clamp: true });
     mesh(new THREE.PlaneGeometry(W, tall), new THREE.MeshLambertMaterial({ map: wall }), 4, tall / 2, back);
     // finish-end wall

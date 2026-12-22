@@ -1,6 +1,7 @@
 (function () {
   const S = Sim, D = Draw, $ = id => document.getElementById(id), AZ = ALPHABET, B = self.BRAINS || {};
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const wants = matchMedia('(prefers-reduced-motion: reduce)'); let motion = null; // follow the system unless the visitor picks
+  const calm = self.calm = { get matches() { return motion ? motion === 'calm' : wants.matches; } };
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const LIMIT = 40;
   const secs = t => t.toFixed(2) + ' s';
@@ -33,51 +34,81 @@
       });
     }
   }
-  let race, running = false, fav = store.get('derby-fav'), camX = 0, acc = 0, prev = 0, shown = false;
+  let race, running = false, fav = store.get('derby-fav'), camX = 0, acc = 0, prev = 0, shown = false, phase = 'ready', intro = 0, look = null, stale = true, hudAt = 0;
   if (!AZ.includes(fav)) fav = 'S';
-  const params = new URLSearchParams(location.search);
+  const params = new URLSearchParams(location.search); motion = ['calm', 'full'].find(m => m === params.get('motion') || (!params.get('motion') && m === store.get('derby-motion'))) || null;
   for (const k in S.FLOORS) $('floor').add(new Option(S.FLOORS[k], k));
   $('floor').value = S.FLOORS[params.get('floor')] ? params.get('floor') : 'mixed';
   $('seed').value = Math.max(1, Math.min(99999, parseInt(params.get('race'), 10) || 1));
   const tiles = {};
   for (const n of AZ) {
     const b = document.createElement('button'); b.className = 'tile'; b.innerHTML = D.svg(n) + '<span>–</span>'; b.setAttribute('aria-label', 'Favourite ' + n);
-    b.onclick = () => { fav = n; store.set('derby-fav', n); marks(); if (!running) say(`${n} is your favourite.`); if (race.over) table(); paint(); }; tiles[n] = b; $('tiles').append(b);
+    b.onclick = () => choose(n); tiles[n] = b; $('tiles').append(b);
   }
+  function choose(n) { fav = n; store.set('derby-fav', n); marks(); if (!running) say(`${n} is your favourite.`); if (race.over) table(); paint(); }
   const say = t => { $('say').textContent = t; };
   function marks() { for (const n of AZ) tiles[n].setAttribute('aria-pressed', n === fav); }
   function setup() {
     const seed = Math.max(1, Math.min(99999, parseInt($('seed').value, 10) || 1)); $('seed').value = seed;
-    race = new Race($('floor').value, seed); running = false; camX = 0; acc = 0; shown = false; $('results').hidden = true; $('go').textContent = 'Start race'; $('skip').disabled = false;
+    race = new Race($('floor').value, seed); running = false; phase = 'ready'; intro = 0; race.alpha = 1; camX = 0; acc = 0; shown = false; $('results').hidden = true; $('go').textContent = 'Start race'; $('skip').disabled = false;
     for (const n of AZ) { tiles[n].lastChild.textContent = '–'; tiles[n].classList.remove('out'); }
-    $('clock').textContent = '0.0'; $('leader').textContent = 'Ready'; marks(); paint();
+    $('clock').textContent = '0.0'; $('leader').textContent = 'Ready'; marks(); hud(true); paint();
   }
   function positions() {
     const o = race.order(); o.forEach((r, i) => { tiles[r.name].lastChild.textContent = r.out ? 'out' : i + 1; tiles[r.name].classList.toggle('out', r.out); });
     const l = o[0]; $('clock').textContent = race.t.toFixed(1); $('leader').textContent = l.c.finish !== null ? `${l.name} won` : race.t < 0.5 ? 'Go' : `${l.name} leads`; return o;
   }
-  function paint() {
+  /* Which camera the 3D view uses; the flat view has only two. */
+  const camMode = () => $('cam').value;
+  function paint(dt = 0) {
+    stale = true; if (Gfx.on) { paint3(dt); return; } if (Gfx.waiting) return;
     const cv = $('race'); if (!cv.clientWidth) return;
-    const phone = cv.clientWidth < 700, mode = $('cam').value, f = race.runners[AZ.indexOf(fav)];
+    const phone = cv.clientWidth < 700, mode = camMode(), f = race.runners[AZ.indexOf(fav)];
     let aim = 0; if (mode === 'fav') aim = f.c.comX(); else { const xs = race.runners.filter(r => !r.out && r.c.finish === null).map(r => r.c.comX()).sort((a, b) => b - a); aim = xs.length ? xs[Math.min(3, xs.length - 1)] : S.ROOM; }
     if (race.over) aim = mode === 'fav' ? f.c.comX() : S.ROOM;
     if (calm.matches) aim = Math.round(aim / 3) * 3;
     camX += (aim - camX) * (calm.matches || race.tick === 0 ? 1 : 0.07);
     D.room(cv, race.runners.map(r => ({ name: r.name, c: r.c, out: r.out, fav: r.name === fav })), race.floor, { x: camX, zoom: mode === 'fav' ? (phone ? 1.7 : 2.2) : 1, lane: AZ.indexOf(fav) }, { gap: phone ? 0.36 : 0.42, slant: phone ? 0.2 : 0.4 });
   }
+  const stageEl = $('race').parentNode; Gfx.watch(stageEl);
+  function paint3(dt) {
+    if (stageEl.offstage || $('v-race').hidden || (calm.matches && !dt && !stale)) return; stale = false; Gfx.stage.mount($('race3')); const v = Gfx.stage.race(); if (v.race !== race) v.open(race);
+    v.draw(dt, { fav, mode: camMode(), phase, intro, calm: calm.matches, look }); tags(v);
+  }
+  /* Slow motion while a contender is on the line. Only the clock of the picture changes, never the physics. */
+  function tempo() {
+    if (!Gfx.on || calm.matches || camMode() !== 'pack' || $('speed').value !== '1') return 1;
+    const o = race.order(), done = o.filter(r => r.c.finish !== null), next = o.find(r => r.c.finish === null && !r.out), x = next ? next.c.comX() : 0;
+    if (done.length < 3 && x > S.ROOM - (done.length ? 0.35 : 0.6)) return 0.28; const last = done[Math.min(3, done.length) - 1]; return last && race.t - last.c.finish < 0.16 ? 0.28 : 1;
+  }
+  const chips = {}; for (const n of AZ) { const i = document.createElement('i'); i.textContent = n; i.style.setProperty('--c', D.colorOf(n)); $('strip').append(i); chips[n] = i; }
+  function hud(now) {
+    const t = performance.now(); if (!now && t - hudAt < 120) return; hudAt = t; const o = race.order(); stageEl.dataset.phase = phase;
+    for (const r of race.runners) { const c = chips[r.name]; c.style.left = Math.max(0, Math.min(1, (r.out ? r.at : r.c.comX()) / S.ROOM)) * 100 + '%'; c.className = (r.out ? 'out ' : '') + (r.name === fav ? 'fav' : r === o[0] && race.tick ? 'lead' : ''); }
+    const list = o.slice(0, 5), i = o.findIndex(r => r.name === fav); if (i > 4) list.push(o[i]);
+    $('top').innerHTML = list.map((r, k) => `<li class="${r.name === fav ? 'fav' : ''}"><span>${k > 4 ? i + 1 : k + 1}</span><b style="color:${D.colorOf(r.name)}">${r.name}</b><em>${r.c.finish !== null ? r.c.finish.toFixed(2) + ' s' : r.out ? 'out' : Math.max(0, r.c.comX()).toFixed(1) + ' m'}</em></li>`).join('');
+  }
+  function tags(v) {
+    const lead = race.tick > 60 ? race.order()[0].name : '', w = stageEl.clientWidth, h = $('race3').clientHeight, put = (el, n, text) => { const r = race.runners[AZ.indexOf(n)], on = n && phase === 'run' && !(r.out && n !== fav) && !(r.c.finish !== null && r.c.comX() > 10.9); el.hidden = !on; if (!on) return; const p = v.tag(n), x = p.x * w, off = p.x < 0.02 || p.x > 0.98 || p.y > 0.97 || p.y < 0; el.textContent = text + (off ? (p.x < 0.02 ? ' ←' : p.x > 0.98 ? ' →' : p.y > 0.9 ? ' ↓' : ' ↑') : ''); el.classList.toggle('off', off); el.style.transform = `translate(${Math.max(34, Math.min(w - 34, x)).toFixed(1)}px,${Math.max(46, Math.min(h - 58, p.y * h)).toFixed(1)}px) translate(-50%,-100%)`; };
+    put($('tagf'), fav, fav === lead ? fav + ' leads' : fav); put($('tagl'), lead === fav ? '' : lead, lead + ' leads');
+  }
+  $('race3').onpointermove = e => { const b = e.currentTarget.getBoundingClientRect(); look = e.pointerType === 'touch' ? null : [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; if (phase === 'ready' && Gfx.on && Gfx.stage.views.race) e.currentTarget.style.cursor = Gfx.stage.race().pick(...look || [9, 9]) ? 'pointer' : ''; else e.currentTarget.style.cursor = ''; };
+  $('race3').onpointerleave = () => { look = null; };
+  $('race3').onclick = e => { if (phase !== 'ready' || !Gfx.on) return; const b = e.currentTarget.getBoundingClientRect(), n = Gfx.stage.race().pick((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); if (n) choose(n); };
   function advance(dt) {
-    acc = Math.min(acc + dt, 0.6);
+    acc = Math.min(acc + dt, 0.6); const slow = Gfx.on && dt < 0.012;
     while (acc >= S.DT && !race.over) {
-      acc -= S.DT; race.step();
+      acc -= S.DT; if (slow) for (const r of race.runners) r.prev = { x: r.c.x.slice(), y: r.c.y.slice(), a: r.c.a.slice() }; race.step();
       if (race.tick % 6 === 0) for (const r of race.runners) { let on = 0; for (const v of r.c.touch) on += v; if (on && r.air) Sound.step(r.name); r.air = !on; }
       for (const [e, n] of race.events.splice(0)) if (e === 'fall') Sound.fall(); else Sound.bell(race.order()[0].name === n);
     }
+    race.alpha = slow ? Math.min(1, acc / S.DT) : 1;
   }
   function finish() {
-    running = false; shown = true; $('go').textContent = 'Replay'; $('skip').disabled = true; const o = positions(), i = o.findIndex(r => r.name === fav), r = o[i];
+    running = false; shown = true; race.alpha = 1; $('go').textContent = 'Replay'; $('skip').disabled = true; const o = positions(), i = o.findIndex(r => r.name === fav), r = o[i];
     const won = o[0].c.finish !== null ? `${o[0].name} wins in ${secs(o[0].c.finish)}.` : 'Nobody made it across.';
     say(won + (i ? ` Your favourite, ${fav}, ` + (r.c.finish !== null ? `came ${ordinal(i + 1)}.` : r.out ? `fell at ${r.at.toFixed(1)} m.` : `ran out of time at ${r.c.comX().toFixed(1)} m.`) : ' That was your favourite!'));
-    $('results').hidden = false; table(); photo(o); paint();
+    phase = o[0].c.finish !== null ? 'podium' : 'run'; $('results').hidden = false; table(); photo(o); hud(true); paint();
   }
   const ordinal = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   function table() {
@@ -93,10 +124,13 @@
     fin.forEach((r, i) => { const [x, at, k] = xs[i], y = 82 + k * 90; c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 284); c.lineTo(x, 292); c.stroke();
       c.save(); c.translate(at - r.photo.com * K, y - 10); c.scale(K, -K); D.letter(c, r.name, r.photo); c.restore(); c.fillStyle = '#fff'; c.fillText(r.c.finish.toFixed(2), at, y + 7); });
   }
-  $('go').onclick = () => { Sound.unlock(); if (race.over) setup(); running = !running; $('go').textContent = running ? 'Pause' : 'Resume'; if (running) { say(''); $('v-race').querySelector('.stage').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } };
+  $('go').onclick = () => { Sound.unlock(); if (race.over) setup(); running = !running; if (running && phase === 'ready') { phase = Gfx.on && !calm.matches ? 'intro' : 'run'; hud(true); } $('go').textContent = running ? 'Pause' : 'Resume'; if (running) { say(''); $('v-race').querySelector('.stage').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } };
   $('skip').onclick = () => { while (!race.over) race.step(); race.events.length = 0; camX = S.ROOM; finish(); };
   $('next').onclick = () => { $('seed').value = 1 + Math.floor(Math.random() * 99999); setup(); say(`Race ${race.seed} on ${S.FLOORS[race.kind].toLowerCase()}.`); };
-  $('floor').onchange = $('seed').onchange = setup; $('cam').onchange = paint;
+  $('floor').onchange = $('seed').onchange = setup; $('cam').onchange = () => paint();
+  for (const k in Gfx.CHOICES) $('gfx').add(new Option(Gfx.CHOICES[k], k)); $('gfx').value = Gfx.choice; $('gfx').onchange = () => Gfx.set($('gfx').value);
+  $('motion').value = calm.matches ? 'calm' : 'full'; $('motion').onchange = () => { motion = $('motion').value; store.set('derby-motion', motion); stale = true; }; $('go2').onclick = () => $('go').click();
+  Gfx.onchange(() => { if (Gfx.stage) Gfx.stage.onswap = () => { stale = true; }; $('gfx').value = Gfx.choice; stale = true; hud(true); if (!$('v-race').hidden) paint(); });
   const soundLabel = () => { $('sound').textContent = Sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', Sound.on); };
   $('sound').onclick = () => { Sound.toggle(); if (Sound.on) Sound.unlock(); soundLabel(); }; soundLabel();
 
@@ -179,20 +213,24 @@
 
   /* ---------- pages and the clock ---------- */
   function route(first) {
-    let h = location.hash.slice(1) || 'race'; const m = /^letter-([A-Z])$/.exec(h); if (h === 'main') return; if (!m && !['race', 'letters', 'how'].includes(h)) h = 'race';
+    let h = location.hash.slice(1) || 'race'; const m = /^letter-([A-Z])$/.exec(h); if (h === 'main') return; const tr = /^(everyone|training)(?:-([A-Z]))?$/.exec(h); if (!m && !tr && !['race', 'letters', 'how'].includes(h)) h = 'race'; if (tr) h = 'training';
     if (h !== 'race' && running) { running = false; $('go').textContent = 'Resume'; }
-    for (const v of ['race', 'letters', 'letter', 'how']) $('v-' + v).hidden = v !== (m ? 'letter' : h);
-    document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + (m ? 'letters' : h); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    for (const v of ['race', 'training', 'letters', 'letter', 'how']) $('v-' + v).hidden = v !== (m ? 'letter' : h);
+    document.querySelectorAll('nav a').forEach(a => { const on = a.closest('.doors') ? a.hash === '#' + (tr && tr[1] === 'everyone' ? 'everyone' : h) : a.hash === '#' + (m ? 'letters' : h); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (m && B[m[1]]) openLetter(m[1]); else closeLetter();
-    document.title = (m ? `Letter ${m[1]} · ` : h === 'letters' ? 'The field · ' : h === 'how' ? 'How it works · ' : '') + 'Pangram Derby';
+    if (tr) Training.open(tr[1], tr[2] || fav, choose); else Training.close();
+    document.title = (m ? `Letter ${m[1]} · ` : tr ? 'Watch them learn · ' : h === 'letters' ? 'The field · ' : h === 'how' ? 'How it works · ' : '') + 'Pangram Derby';
     if (first !== true) { scrollTo(0, 0); $('main').focus({ preventScroll: true }); } if (h === 'race') paint();
   }
   function frame(dt) {
-    if (running) { advance(dt * +$('speed').value); if (race.tick) positions(); paint(); if (race.over) finish(); }
-    if (page) { stepLetter(dt); paintLetter(); }
+    if (running && phase === 'intro') { intro += dt / 2.8; if (intro >= 1 || !Gfx.on) { phase = 'run'; hud(true); } }
+    else if (running) { advance(dt * +$('speed').value * tempo()); if (race.tick) positions(); hud(); if (!Gfx.on) paint(); if (race.over) finish(); }
+    if (Gfx.on && !$('v-race').hidden) paint3(calm.matches && !running ? 0 : dt);
+    if (page) { stepLetter(dt); paintLetter(dt); }
+    if (!$('v-training').hidden) Training.frame(dt);
   }
-  function loop(now) { frame(Math.min(0.1, (now - prev) / 1000 || 0)); prev = now; requestAnimationFrame(loop); }
+  function loop(now) { const ms = now - prev || 0; frame(Math.min(0.1, ms / 1000)); if (Gfx.on) Gfx.stage.pace(ms); prev = now; requestAnimationFrame(loop); }
   addEventListener('hashchange', route); addEventListener('resize', () => { if (!$('v-race').hidden) { paint(); if (shown) photo(race.order()); } });
-  setup(); route(true); requestAnimationFrame(loop);
-  self.DERBY = { Race, frame, get race() { return race; }, get page() { return page; } }; // used by dev/ checks
+  Gfx.start(); setup(); route(true); requestAnimationFrame(loop);
+  self.DERBY = { Race, frame, get race() { return race; }, get page() { return page; }, get phase() { return phase; } }; // used by dev/ checks
 })();

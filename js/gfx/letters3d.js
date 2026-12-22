@@ -24,7 +24,7 @@ function rig(name) {
   const bp = S.blueprint(name);
   const along = (p, x, y) => { let best = null; for (const b of p.boxes) for (const q of [-1, 1]) { const ex = b.x + b.ux * b.hl * q, ey = b.y + b.uy * b.hl * q, near = Math.hypot(ex - x, ey - y); if (!best || near < best.near) best = { near, d: [-b.ux * q, -b.uy * q], len: b.hl * 2 }; } return best; };
   return strands[name] = bp.joints.map(j => {
-    const A = along(bp.parts[j.a], j.ax, j.ay), B = along(bp.parts[j.b], j.bx, j.by), ra = Math.min(0.2, A.len * 0.75), rb = Math.min(0.2, B.len * 0.75), out = [];
+    const A = along(bp.parts[j.a], j.ax, j.ay), B = along(bp.parts[j.b], j.bx, j.by), ra = Math.min(0.17, A.len * 0.75), rb = Math.min(0.17, B.len * 0.75), out = [];
     for (const s of [1, -1]) {
       const a = [j.ax + A.d[0] * ra - A.d[1] * 0.05 * s, j.ay + A.d[1] * ra + A.d[0] * 0.05 * s], b = [j.bx + B.d[0] * rb + B.d[1] * 0.05 * s, j.by + B.d[1] * rb - B.d[0] * 0.05 * s];
       const la = [a[0] - j.ax, a[1] - j.ay], lb = [b[0] - j.bx, b[1] - j.by], L = Math.hypot(la[0] - lb[0], la[1] - lb[1]);
@@ -35,8 +35,9 @@ function rig(name) {
     return out;
   });
 }
-const hull = (material, width) => { material.onBeforeCompile = s => { s.uniforms.uW = width; s.vertexShader = 'uniform float uW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * uW;'); }; return material; };
-const _m = new THREE.Matrix4(), _p = new THREE.Matrix4(), _q = new THREE.Matrix4(), _c = new THREE.Color(), WHITE = new THREE.Color('#fff'), GREY = new THREE.Color('#8b93a6'), SLACK = new THREE.Color('#7c1f45'), TIGHT = new THREE.Color('#ff2b4e');
+/* An outline: the same shape, a little fatter, inside out, and pushed back so it only shows around the edge. */
+const hull = (material, width, back) => { material.onBeforeCompile = s => { s.uniforms.uW = width; s.vertexShader = 'uniform float uW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * uW;').replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=projectionMatrix*vec4(mvPosition.xy,mvPosition.z-${back.toFixed(2)},1.);gl_Position.z=q.z/q.w*gl_Position.w;}`); }; material.customProgramCacheKey = () => 'hull' + back; return material; };
+const _m = new THREE.Matrix4(), _p = new THREE.Matrix4(), _q = new THREE.Matrix4(), _c = new THREE.Color(), _g = new THREE.Color(), WHITE = new THREE.Color('#fff'), GREY = new THREE.Color('#8b93a6'), SLACK = new THREE.Color('#e0728c'), TIGHT = new THREE.Color('#ff2145');
 export const CALM = { up: 0.12, low: 0, x: 0.45, y: -0.1, pupil: 1, brow: 0, raise: 0, cross: false };
 
 export class LetterSet {
@@ -47,20 +48,20 @@ export class LetterSet {
     for (const n of names) { const bp = S.blueprint(n); parts += bp.parts.length; joints += bp.joints.length; if (!kinds[n]) { kinds[n] = bp.parts.map((_, i) => partGeometry(n, i, detail)); for (const g of kinds[n]) { verts += g.attributes.position.count; idx += g.index.count; } } }
     const batch = mat => { const b = new THREE.BatchedMesh(parts, verts, idx, mat); b.perObjectFrustumCulled = false; b.sortObjects = false; b.frustumCulled = false; this.group.add(b); return b; };
     this.body = batch(new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0, envMap: env, envMapIntensity: 0.55 })); this.body.castShadow = true; this.body.receiveShadow = true;
-    this.line = batch(hull(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), this.width));
-    this.glow = batch(hull(new THREE.MeshBasicMaterial({ side: THREE.BackSide }), this.halo));
+    this.line = batch(hull(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), this.width, 0.07));
+    this.glow = batch(hull(new THREE.MeshBasicMaterial({ side: THREE.BackSide }), this.halo, 0.3));
     const ids = {}; for (const b of [this.body, this.line, this.glow]) { b.ids = {}; for (const n in kinds) b.ids[n] = kinds[n].map(g => b.addGeometry(g)); }
     this.slots = names.map(n => { const part = S.blueprint(n).parts.map((_, i) => { const k = this.body.addInstance(this.body.ids[n][i]); this.line.addInstance(this.line.ids[n][i]); this.glow.addInstance(this.glow.ids[n][i]); this.glow.setVisibleAt(k, false); this.body.setColorAt(k, WHITE); this.glow.setColorAt(k, WHITE); return k; }); return { name: n, part, bp: S.blueprint(n), rig: rig(n), glow: false }; });
     const inst = (g, mat, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); return m; };
     const std = (color, roughness = 0.4, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMap: env, envMapIntensity: 0.7 }), n2 = names.length * 2;
     this.bolt = inst(new Mold().coin(0, 0, 0.044, 0.04, 0.014, 14, 2).build(), std('#3b3a63', 0.3, 0.55), joints);
-    if (muscles) { const pts = []; for (let k = 0; k <= 8; k++) pts.push(new THREE.Vector2(0.42 + 0.58 * Math.sin(Math.PI * k / 8), k / 8 - 0.5)); const g = new THREE.LatheGeometry(pts, 8); g.rotateZ(Math.PI / 2); this.pull = inst(g, std('#fff', 0.35), joints * 2); this.pull.setColorAt(0, WHITE); }
+    if (muscles) { const pts = []; for (let k = 0; k <= 10; k++) { const u = k / 10; pts.push(new THREE.Vector2(Math.max(0, Math.sin(Math.PI * u)) ** 0.8, u - 0.5)); } const g = new THREE.LatheGeometry(pts, 10); g.rotateZ(Math.PI / 2); this.pull = inst(g, std('#fff', 0.3), joints * 2); this.sheath = inst(g, new THREE.MeshBasicMaterial({ color: INK }), joints * 2); this.pull.setColorAt(0, WHITE); this.cord = inst(new THREE.CylinderGeometry(1, 1, 1, 6).rotateZ(Math.PI / 2), std('#fff1dc', 0.5), joints * 2); }
     const ball = new THREE.SphereGeometry(1, 18, 14), lid = new THREE.SphereGeometry(1, 18, 7, 0, 6.2832, 0, Math.PI / 2);
     this.eye = inst(ball, std('#fff', 0.18), n2); this.rim = inst(new THREE.CylinderGeometry(1, 1, 0.3, 20).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: INK }), n2);
     this.lidU = inst(lid, std('#fff', 0.45), n2); this.lidL = inst(lid.clone().rotateX(Math.PI), std('#fff', 0.45), n2); for (const l of [this.lidU, this.lidL]) l.setColorAt(0, WHITE);
     this.pupil = inst(ball, new THREE.MeshBasicMaterial({ color: '#14132b' }), n2); this.glint = inst(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff' }), n2);
     this.cross = inst(new Mold().bar(-1, -1, 1, 1, 0.5, 0.5, 0.1, 1).bar(-1, 1, 1, -1, 0.5, 0.5, 0.1, 1).build(), new THREE.MeshBasicMaterial({ color: '#14132b' }), n2);
-    this.brow = inst(new Mold().bar(-0.062, 0, 0.062, 0, 0.034, 0.05, 0.016, 1).build(), new THREE.MeshBasicMaterial({ color: INK }), n2);
+    this.brow = inst(new Mold().bar(-0.052, 0, 0.052, 0, 0.026, 0.04, 0.012, 1).build(), new THREE.MeshBasicMaterial({ color: INK }), n2);
     this.j0 = []; let j = 0; for (const s of this.slots) { this.j0.push(j); j += s.bp.joints.length; }
   }
   /* o: pose {x,y,a}, x/y/z offsets, scale, color, out, eye (see CALM), pull(j) in -1..1, glow colour or null, hide */
@@ -69,7 +70,7 @@ export class LetterSet {
     const X = v => ox + v * k, Y = v => oy + v * k;
     for (let q = 0; q < s.part.length; q++) {
       const c = Math.cos(p.a[q]) * k, e = Math.sin(p.a[q]) * k, id = s.part[q]; _m.set(c, -e, 0, X(p.x[q]), e, c, 0, Y(p.y[q]), 0, 0, k, z, 0, 0, 0, 1);
-      this.body.setMatrixAt(id, _m); this.line.setMatrixAt(id, _m); this.body.setColorAt(id, col); if (o.glow && !o.hide) { this.glow.setMatrixAt(id, _m); this.glow.setColorAt(id, o.glow); }
+      this.body.setMatrixAt(id, _m); this.line.setMatrixAt(id, _m); this.body.setColorAt(id, col); if (o.glow && !o.hide) { this.glow.setMatrixAt(id, _m); this.glow.setColorAt(id, _g.set(o.glow)); }
       if (s.glow !== !!o.glow) this.glow.setVisibleAt(id, !!o.glow);
     }
     s.glow = !!o.glow;
@@ -80,8 +81,9 @@ export class LetterSet {
       if (this.pull) { const pull = o.pull ? o.pull(j) : 0;
         for (let e = 0; e < 2; e++) {
           const r = s.rig[j][e], x0 = p.x[q.a] + ca * r.a[0] - sa * r.a[1], y0 = p.y[q.a] + sa * r.a[0] + ca * r.a[1], x1 = p.x[q.b] + cb * r.b[0] - sb * r.b[1], y1 = p.y[q.b] + sb * r.b[0] + cb * r.b[1];
-          const L = Math.hypot(x1 - x0, y1 - y0) || 0.01, ux = (x1 - x0) / L, uy = (y1 - y0) / L, act = Math.max(0, pull * r.sign), fat = (0.017 + 0.021 * act) * Math.min(1.5, r.L / L) * k, len = L * k;
-          _m.set(ux * len, -uy * fat, 0, X((x0 + x1) / 2), uy * len, ux * fat, 0, Y((y0 + y1) / 2), 0, 0, fat, z + (D / 2 + 0.004) * k, 0, 0, 0, 1); this.pull.setMatrixAt(n * 2 + e, _m); this.pull.setColorAt(n * 2 + e, col.lerpColors(SLACK, TIGHT, act));
+          const L = Math.hypot(x1 - x0, y1 - y0) || 0.01, ux = (x1 - x0) / L, uy = (y1 - y0) / L, act = Math.max(0, pull * r.sign), fat = (0.023 + 0.016 * act) * Math.min(1.5, r.L / L) * k, thin = 0.0085 * k, len = L * k * (0.66 - 0.1 * act);
+          _m.set(ux * L * k, -uy * thin, 0, X((x0 + x1) / 2), uy * L * k, ux * thin, 0, Y((y0 + y1) / 2), 0, 0, thin, z + (D / 2 + 0.006) * k, 0, 0, 0, 1); this.cord.setMatrixAt(n * 2 + e, _m);
+          _m.set(ux * len, -uy * fat, 0, X((x0 + x1) / 2), uy * len, ux * fat, 0, Y((y0 + y1) / 2), 0, 0, fat, z + (D / 2 + 0.004) * k, 0, 0, 0, 1); this.pull.setMatrixAt(n * 2 + e, _m); const v = _m.elements, w = 1 + 0.03 / Math.max(0.05, L), h = 1.42; v[0] *= w; v[1] *= w; v[4] *= h; v[5] *= h; v[10] *= 0.5; v[14] -= 0.006; this.sheath.setMatrixAt(n * 2 + e, _m); this.pull.setColorAt(n * 2 + e, col.lerpColors(SLACK, TIGHT, act));
         } }
     }
     // face
@@ -96,11 +98,11 @@ export class LetterSet {
       const lx = Math.max(-0.75, Math.min(0.75, e.x)) * 0.62, ly = Math.max(-0.75, Math.min(0.75, e.y)) * 0.62, lz = Math.sqrt(Math.max(0.1, 1 - lx * lx - ly * ly)), pr = e.cross ? 0 : 0.043 * e.pupil;
       at(this.pupil, ex + lx * EYE * 0.8, ey + ly * EYE * 0.8, ez + lz * EYE * 0.8, pr, pr, pr * 0.7); at(this.glint, ex + lx * EYE * 0.8 - 0.014, ey + ly * EYE * 0.8 + 0.016, ez + lz * EYE * 0.8 + pr * 0.62, pr * 0.3, pr * 0.3, pr * 0.2);
       const cr = e.cross ? 0.036 : 0; at(this.cross, ex, ey, ez + EYE * 0.86, cr, cr, cr);
-      at(this.brow, ex + side * 0.012, ey + EYE + 0.045 + e.raise * 0.05, ez + 0.05, 1, 1, 1, 0, side * e.brow || 1e-9);
+      at(this.brow, ex + side * 0.012, ey + EYE + 0.062 + e.raise * 0.05, ez + 0.05, 1, 1, 1, 0, side * e.brow || 1e-9);
     }
   }
   flush() {
-    const all = [this.bolt, this.eye, this.rim, this.lidU, this.lidL, this.pupil, this.glint, this.cross, this.brow]; if (this.pull) all.push(this.pull);
+    const all = [this.bolt, this.eye, this.rim, this.lidU, this.lidL, this.pupil, this.glint, this.cross, this.brow]; if (this.pull) all.push(this.pull, this.sheath, this.cord);
     for (const m of all) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
 }
