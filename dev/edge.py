@@ -31,11 +31,11 @@ class Server:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.procs.append((p, d))
     def close(self):
-        for p, d in self.procs:
-            # Edge relaunches itself under a new PID, so find it by the profile folder that only we use.
-            if os.name == "nt": subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' or Name='chrome.exe'\" | "
-                f"Where-Object {{ $_.CommandLine -match '{os.path.basename(d)}' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"], capture_output=True)
-            else: p.kill()
+        # Edge relaunches itself under a new PID, so find it by the profile folders that only we use (one search for all of them).
+        if os.name != "nt":
+            for p, _ in self.procs: p.kill()
+        elif self.procs: subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' or Name='chrome.exe'\" | "
+            f"Where-Object {{ $_.CommandLine -match '{'|'.join(os.path.basename(d) for _, d in self.procs)}' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"], capture_output=True)
         for _, d in self.procs:
             for _ in range(20):
                 shutil.rmtree(d, ignore_errors=True)
