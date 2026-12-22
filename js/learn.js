@@ -29,17 +29,32 @@
       const boost = (n + 2) / 3; this.c1 = Math.min(0.5, c1 * boost); this.cm = Math.min(0.5, cm * boost); this.chi = Math.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n * n));
     }
     gauss() { let s = -6; for (let i = 0; i < 12; i++) s += this.rand(); return s; }
-    /* floorsFor(gen) returns [[floor, startSeed], ...]; every brain in the batch meets the same floors. */
-    generation(floors) {
-      const { n, lambda: L } = this, pop = [];
-      for (let k = 0; k < L; k++) {
+    /* The next batch: every brain is the current best guess plus its own random nudge. */
+    ask() {
+      const { n } = this, pop = [];
+      for (let k = 0; k < this.lambda; k++) {
         const z = new Float64Array(n), x = new Float64Array(n);
         for (let i = 0; i < n; i++) { z[i] = this.gauss() * Math.sqrt(this.C[i]); x[i] = this.mean[i] + this.sigma * z[i]; }
-        let score = 0, dist = 0; for (const [f, s] of floors) { const r = attempt(this.name, x, f, s); score += r.score; dist += r.dist; }
-        pop.push({ x, z, score: score / floors.length, dist: dist / floors.length, k });
+        pop.push({ x, z, k });
       }
       if (!this.gen) this.first = pop[0].x; // the very first brain it ever tried
+      return pop;
+    }
+    /* Every brain in the batch meets the same floors: [[floor, startSeed], ...]. */
+    generation(floors) {
+      const pop = this.ask();
+      for (const p of pop) {
+        let score = 0, dist = 0; for (const [f, s] of floors) { const r = attempt(this.name, p.x, f, s); score += r.score; dist += r.dist; }
+        p.score = score / floors.length; p.dist = dist / floors.length;
+      }
       pop.sort((a, b) => b.score - a.score || a.k - b.k);
+      this.tell(pop);
+      let avg = 0; for (const p of pop) avg += p.dist;
+      return { best: pop[0], avg: avg / this.lambda, pop };
+    }
+    /* The better half, best first, become the parents: blend them into the next best guess. */
+    tell(pop) {
+      const { n } = this;
       const old = this.mean, zw = new Float64Array(n); this.mean = new Float64Array(n);
       for (let q = 0; q < this.mu; q++) for (let i = 0; i < n; i++) zw[i] += this.wt[q] * pop[q].z[i];
       let ps2 = 0;
@@ -52,8 +67,6 @@
       }
       this.sigma *= exp(Math.min(1, this.cs / this.ds * (Math.sqrt(ps2) / this.chi - 1))); if (this.sigma > 2) this.sigma = 2;
       this.gen++;
-      let avg = 0; for (const p of pop) avg += p.dist; 
-      return { best: pop[0], avg: avg / L };
     }
   }
   const KINDS = ['boards', 'crumbs', 'rug', 'ramp', 'polish', 'mixed'];
@@ -63,5 +76,25 @@
     if (gen < easy) return [[boards, 0]];
     return [[boards, gen], [S.makeFloor(KINDS[1 + gen % 5], 5000 + gen), gen + 1], [S.makeFloor(KINDS[1 + (gen + 2) % 5], 6000 + gen), gen + 2]];
   }
-  g.Learn = { attempt, Learner, lesson, KINDS, TRY_SECONDS };
+  /* A recorded run. Learning is deterministic, so the only thing worth storing is who did how well: 24 letters
+     (a = brain 0) in order, best first, then 24 characters for how far each one got. From that and the seed,
+     every brain that ever lived in that run can be rebuilt exactly. */
+  const STEP = 0.3, LOW = -8, code = d => String.fromCharCode(35 + Math.max(0, Math.min(89, Math.round((d - LOW) / STEP)))).replace('\\', '~');
+  const record = pop => pop.map(p => String.fromCharCode(97 + p.k)).join('') + pop.map(p => code(p.dist)).join('');
+  class Replay {
+    constructor(name, seed, log) { this.name = name; this.seed = seed; this.log = log; this.restart(); }
+    get length() { return this.log.length / 48; }
+    restart() { this.L = new Learner(this.name, this.seed); this.pop = this.L.ask(); this.gen = 1; }
+    ranks(gen) { const a = (gen - 1) * 48, o = []; for (let i = 0; i < 24; i++) { const c = this.log[a + 24 + i]; o.push({ k: this.log.charCodeAt(a + i) - 97, dist: ((c === '~' ? 92 : c.charCodeAt(0)) - 35) * STEP + LOW }); } return o; }
+    /* Move to generation `gen` (1 = the first batch). this.pop is then that batch, in the order it was born. */
+    seek(gen) {
+      if (gen < this.gen) this.restart();
+      while (this.gen < gen) { this.learn(); this.pop = this.L.ask(); this.gen++; }
+      return this.pop;
+    }
+    /* What the current batch taught it: the blended brain after this generation. */
+    learn() { this.L.tell(this.ranks(this.gen).map(r => this.pop[r.k])); return this.L.mean; }
+    meanAfter(gen) { const r = new Replay(this.name, this.seed, this.log); r.seek(gen); return r.learn(); }
+  }
+  g.Learn = { attempt, Learner, Replay, record, lesson, KINDS, TRY_SECONDS };
 })(typeof self !== 'undefined' ? self : globalThis);

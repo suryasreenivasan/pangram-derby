@@ -38,8 +38,9 @@
     const h = new Float64Array(NCELL), mu = new Float64Array(NCELL).fill(0.9);
     const r = rng((seed | 0) * 7919 + 13);
     const at = x => Math.round((x - X0) / CELL);
-    const kinds = ['crumbs', 'rug', 'ramp', 'polish'];
+    const kinds = ['crumbs', 'rug', 'ramp', 'polish'], zones = []; // zones are only for drawing
     const section = (k, a, b) => {
+      zones.push({ k, a, b });
       if (k === 'crumbs') for (let x = a; x < b; x += 0.5 + r() * 0.9) h[at(x)] += 0.015 + r() * 0.025;
       if (k === 'rug') for (let x = a; x < b - 0.7; x += 0.9 + r() * 0.8) {
         const top = 0.03 + r() * 0.04, i = at(x);
@@ -53,7 +54,7 @@
     else if (kind === 'ramp') { section('ramp', 2 + r(), 5); section('ramp', 6, 8.5 + r() * 0.8); }
     else if (kind !== 'boards') section(kind, 1.6, 9.6);
     let top = 0; for (const v of h) if (v > top) top = v;
-    return { kind, seed, h, mu, top };
+    return { kind, seed, h, mu, top, zones };
   }
   function floorAt(f, x) {
     let u = (x - X0) / CELL; if (u < 0) u = 0; if (u > NCELL - 2) u = NCELL - 2;

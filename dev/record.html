@@ -1,0 +1,7 @@
+<!doctype html><title>record</title><script src="../js/letters.js"></script><script>
+const q = new URLSearchParams(location.search), todo = [...(q.get('l') || ALPHABET.join(''))], gens = +q.get('gens') || 150, seeds = (q.get('seeds') || '1').split(',').map(Number);
+for (let i = 0; i < (+q.get('cores') || 2); i++) {
+  const w = new Worker('record-worker.js'), next = () => { const name = todo.shift(); if (name) w.postMessage(name); };
+  w.onmessage = e => { fetch('/post/letter', { method: 'POST', body: JSON.stringify(e.data) }).then(next); };
+  w.onerror = e => fetch('/post/error', { method: 'POST', body: e.message + e.lineno }); next();
+}</script>
