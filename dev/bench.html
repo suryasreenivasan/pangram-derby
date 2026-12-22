@@ -1,0 +1,11 @@
+<!doctype html><title>bench</title><script src="../js/letters.js"></script><script src="../js/sim.js"></script><script src="../js/learn.js"></script>
+<script>(async()=>{const out=[];try{
+ const F=Sim.makeFloor('boards',0);
+ for(const n of ALPHABET){ // limp drop: energy must only fall
+  const c=new Sim.Creature(n,null,F,0);let e=c.energy(),up=0,e0=e;for(let i=0;i<360;i++){c.step();const q=c.energy();up=Math.max(up,q-e);e=q}
+  const h=new Sim.Creature(n,new Float64Array(c.bp.nParams),F,0);for(let i=0;i<600;i++)h.step();
+  out.push(n+' p'+c.bp.nParams+' m'+c.bp.mass.toFixed(2)+' limp dEmax '+up.toFixed(4)+' E '+e0.toFixed(1)+'>'+e.toFixed(1)+' | hold tilt '+h.a[0].toFixed(3)+' x '+h.comX().toFixed(3)+' vmax '+Math.sqrt(h.maxV).toFixed(2)+(h.fell?' FELL':''))}
+ for(const n of (new URLSearchParams(location.search).get('l')||'AFO')){const t=performance.now(),L=new Learn.Learner(n,1);let r,s='';for(let i=0;i<60;i++){r=L.generation(Learn.lesson(i,99));if(i%10==9)s+=' '+r.best.dist.toFixed(2)}
+  out.push(n+' train'+s+' ms/try '+((performance.now()-t)/60/24).toFixed(1)+' sigma '+L.sigma.toFixed(2)+' vmax '+Math.sqrt(Learn.attempt(n,r.best.x,F,0).c.maxV).toFixed(1))}
+}catch(e){out.push(e.stack)}
+await fetch('/post/bench',{method:'POST',body:out.join('\n')})})()</script>
