@@ -24,7 +24,7 @@ Play it: https://suryasreenivasan.github.io/pangram-derby/
 
 **Learning.** [js/learn.js](js/learn.js) is an evolution strategy (separable CMA-ES). Each generation tries 24 variations of the current brain for 10 seconds each and shifts towards the ones that got furthest. The first 40 generations are on bare boards; after that, every brain is also tried on two new random floors per generation. Tipping past 60° ends a try, which keeps the letters upright and readable. O has no wrong way up, so it is allowed to roll.
 
-**Races.** The race number seeds the floor, a starting drop of up to 3 cm, and where in its stride each letter begins. Nothing is scripted: the same race number always gives the same result, and a new one usually doesn't.
+**Races.** The race number seeds the floor, a starting drop of up to 3 cm, and where in its stride each letter begins. Nothing is scripted: the same race number always gives the same result, and a new one changes the order. It is not an even field: over 18 test races M won 13, R won 3 and K won 2, with about 16 letters finishing each time.
 
 ## Results
 
@@ -69,7 +69,7 @@ Together they crossed 208 of 312 exam floors. Five letters (A, F, K, M, X) cross
 - The bodies are not equal. Two legs beat one stem, and I chose where the joints go. J's first body couldn't even stand (its weight was outside its foot), so I redrew it.
 - Letters that did badly on the first training run (B, C, D, G, J, L, P, T, U, V, X, Y) got two more fresh starts, and the better brain on the validation floors was kept. I chose who got extra starts after seeing exam results, so those letters had a second chance the others didn't.
 - Bumps and falls are real problems: a letter that is perfect on bare boards may still trip in a race.
-- Fast is not the same as graceful. The score rewards distance, so some gaits are hops or shuffles.
+- Fast is not the same as graceful. The score rewards distance, so some gaits are hops or shuffles. F walks with a hard lean, and V lies so low on one arm that it can pass for an L.
 
 ## Run it
 
