@@ -39,7 +39,7 @@ SUMMARY
 
 - The world is flat and two-dimensional. Letters don't collide with each other and don't get tired.
 - The bodies are not equal. Two legs beat one stem, and I chose where the joints go. J's first body couldn't even stand (its weight was outside its foot), so I redrew it.
-- Letters that did badly on the first training run (B, C, D, G, J, L, P, T, U, V, X) got two more fresh starts, and the better brain on the validation floors was kept.
+- Letters that did badly on the first training run (B, C, D, G, J, L, P, T, U, V, X, Y) got two more fresh starts, and the better brain on the validation floors was kept.
 - Fast is not the same as graceful. The score rewards distance, so some gaits are hops or shuffles.
 
 ## Run it
