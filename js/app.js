@@ -156,9 +156,9 @@
     const d = B[n], bp = S.blueprint(n), el = $('v-letter'), i = AZ.indexOf(n); closeLetter();
     const probe = new S.Creature(n, d.brains.final, boards, 0), strip = [], feet = []; let vmax = 0, x0 = 0;
     for (let k = 0; k < 120 * 6 && !probe.fell; k++) { probe.step(); if (k % 120 === 119) { vmax = Math.max(vmax, probe.comX() - x0); x0 = probe.comX(); } if (k >= 240 && k < 600) { if (k % 24 === 0) strip.push(D.snap(probe)); feet.push(Array.from(probe.touch)); } }
-    el.innerHTML = `<div class="lh">${D.svg(n, D.INK)}<div><h1>Letter ${n}</h1><p>${verdict(d)}${d.test.crossed ? `, in ${d.test.time.toFixed(1)} s on average` : ''}.${d.test.falls ? ` It fell on ${d.test.falls}.` : ''}</p></div><div class="pager"><a href="#letter-${AZ[(i + 25) % 26]}">← ${AZ[(i + 25) % 26]}</a><a href="#letters">All letters</a><a href="#letter-${AZ[(i + 1) % 26]}">${AZ[(i + 1) % 26]} →</a></div></div>
+    el.innerHTML = `<div class="lh">${D.svg(n, D.INK)}<div><h1>Letter ${n}</h1><p>${verdict(d)}${d.test.crossed ? `, in ${d.test.time.toFixed(1)} s on average` : ''}.${d.test.falls ? ` It fell on ${d.test.falls}.` : ''} <a class="watch" href="#training-${n}">Watch ${n} learn</a></p></div><div class="pager"><a href="#letter-${AZ[(i + 25) % 26]}">← ${AZ[(i + 25) % 26]}</a><a href="#letters">All letters</a><a href="#letter-${AZ[(i + 1) % 26]}">${AZ[(i + 1) % 26]} →</a></div></div>
     <h2>From first try to finished walk</h2>
-    <div class="stage letter"><canvas id="tries" role="img" aria-label="${TRIES.map(([k, t]) => t + ' ' + outcome(d.tries[k])).join('; ')}"></canvas></div>
+    <div class="stage letter"><canvas id="tries" role="img" aria-label="${TRIES.map(([k, t]) => t + ' ' + outcome(d.tries[k])).join('; ')}"></canvas><div id="tries3" class="three"></div><div id="ltags" aria-hidden="true"></div></div>
     <div class="bar"><button id="tplay" class="main">Play</button><span>${TRIES.map(([k, t]) => `${t}: ${outcome(d.tries[k])}.`).join(' ')}</span></div>
     <div class="two"><div><h2>Learning curve</h2><p class="note">Metres covered in ten seconds, averaged over the floors tried. Vertical lines mark the saved brains. From generation 41 on, two of its three tries are on bumpy or slippery floors.</p>${chart(d.curve, [5, 25, d.gen], `Learning curve for ${n}: the best of 24 tries went from ${d.curve[0][0]} m in generation 1 to ${d.curve[d.curve.length - 1][0]} m in generation ${d.curve.length}`)}</div>
     <div><h2>How it moves</h2><p class="note">Three seconds of the finished walk, five pictures a second. Bars show which parts are pressing on the floor.</p><canvas id="gait" class="gait" role="img" aria-label="Stop-motion strip of ${n} walking, with footfall bars"></canvas></div></div>
@@ -205,9 +205,21 @@
       if (p.t > 30 || p.entries[3].c.comX() >= S.ROOM + 1.2 && p.t > 14) { p.playing = false; p.end = true; p.lab(); $('tplay').textContent = 'Play again'; } }
     if (p.live) { p.lacc = Math.min((p.lacc || 0) + dt, 0.3); while (p.lacc >= S.DT) { p.lacc -= S.DT; p.live.step(); } if (p.live.fell || p.live.t > 9) { p.live = new S.Creature(p.n, p.brain, boards, 0); p.lcam = 0; } }
   }
-  function paintLetter() {
-    const p = page, cv = $('tries'), aim = p.entries[3].c.comX(); p.cam += (aim - p.cam) * (calm.matches ? 1 : 0.1);
-    D.room(cv, p.entries, boards, { x: p.cam }, { gap: 1.4, wall: 0.85 });
+  function paintLetter(dt = 0) {
+    const p = page, box = $('tries3');
+    if (Gfx.on) {
+      if (!box.seen) { box.seen = true; Gfx.watch(box); } if (box.offstage) return; const st = Gfx.stage; st.mount(box); const v = st.practice(4, 1.15), tall = box.clientWidth < box.clientHeight, w = box.clientWidth, h = box.clientHeight; v.open(p.n, boards);
+      const xs = p.entries.map(e => e.c.comX()), lead = Math.max(...xs), x1 = Math.max(3.4, lead + 1), x0 = Math.max(-1.6, tall ? lead - 3.2 : lead - 9.5);
+      v.draw(calm.matches ? 0.016 : dt, p.entries.map((e, i) => ({ c: e.c, lane: i, color: D.colorOf(p.n), live: p.playing, out: e.out, fade: e.out ? 0.3 : 0, happy: e.c.comX() >= S.ROOM, idle: !p.playing && !p.end, glow: i === 3 ? '#ffc928' : null })), boards, { x0, x1, az: -0.42, el: tall ? 0.5 : 0.3, margin: 0.03, bottom: 0.03, fov: 26, rate: calm.matches ? 60 : 2 }, !p.shot); p.shot = true;
+      if (!p.tags) { $('ltags').innerHTML = ''; p.tags = TRIES.map(([, t]) => { const q = document.createElement('span'); q.textContent = t; $('ltags').append(q); return q; }); }
+      p.tags.forEach((q, i) => { const e = v.project(Math.max(x0 + 0.5, Math.min(x1, xs[i])), 0, v.venue.z(i) + 0.3); q.hidden = false; q.style.transform = `translate(${Math.max(8, Math.min(w - q.offsetWidth - 8, e.x * w - q.offsetWidth / 2)).toFixed(1)}px,${(e.y * h + 4).toFixed(1)}px)`; });
+      paintLive(p); return;
+    }
+    if (p.tags) { $('ltags').innerHTML = ''; p.tags = null; } if (Gfx.waiting) return paintLive(p);
+    const cv = $('tries'), aim = p.entries[3].c.comX(); p.cam += (aim - p.cam) * (calm.matches ? 1 : 0.1);
+    D.room(cv, p.entries, boards, { x: p.cam }, { gap: 1.4, wall: 0.85 }); paintLive(p);
+  }
+  function paintLive(p) {
     if (p.live) { p.lcam += (p.live.comX() - p.lcam) * 0.1; D.room($('lview'), [{ name: p.n, c: p.live }], boards, { x: p.lcam }, { gap: 1.7, wall: 0.4 }); }
   }
 
@@ -231,6 +243,6 @@
   }
   function loop(now) { const ms = now - prev || 0; frame(Math.min(0.1, ms / 1000)); if (Gfx.on) Gfx.stage.pace(ms); prev = now; requestAnimationFrame(loop); }
   addEventListener('hashchange', route); addEventListener('resize', () => { if (!$('v-race').hidden) { paint(); if (shown) photo(race.order()); } });
-  Gfx.start(); setup(); route(true); requestAnimationFrame(loop);
+  Gfx.warm = st => st.warm(race); setup(); Gfx.start(); route(true); requestAnimationFrame(loop);
   self.DERBY = { Race, frame, get race() { return race; }, get page() { return page; }, get phase() { return phase; } }; // used by dev/ checks
 })();

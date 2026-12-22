@@ -3,7 +3,7 @@
 (function (g) {
   const S = Sim, D = Draw, L = Learn, B = g.BRAINS || {}, AZ = ALPHABET, $ = id => document.getElementById(id);
   const boards = S.makeFloor('boards', 0), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = t => { t = clamp(t); return t * t * (3 - 2 * t); }, m1 = v => v.toFixed(1) + ' m';
-  const FAST = 0, never = n => B[n] && !B[n].test.crossed; // 'Fastest' = as many steps as fit in a frame
+  const GAP = 0.44, FAST = 0, never = n => B[n] && !B[n].test.crossed; // 'Fastest' = as many steps as fit in a frame
   /* Run physics for one frame: dt seconds at a given speed, or as much as fits in 9 ms. */
   function spend(me, dt, speed, tick, done) {
     if (speed === FAST) { const t0 = performance.now(); do { for (let i = 0; i < 6 && !done(); i++) tick(); } while (!done() && performance.now() - t0 < 9); return; }
@@ -40,14 +40,14 @@
         default: return never(n) && !this.run.live ? `This is the best ${n} managed. It never learned to cross the room.` : 'This is the brain that races'; } }
     /* What to draw: 24 letters, wherever this moment of the lesson has them. */
     scene(rest, mix) {
-      const n = this.name, col = D.colorOf(n), gap = 0.5, zOf = k => (k - 11.5) * gap, solo = this.phase === 'final' || this.phase === 'done'; let list, x1 = 3.4, hot = null;
-      if (solo) { const q = this.solo; x1 = Math.max(3.4, q.c.comX() + 1.3); list = [{ c: q.c, z: 0, color: col, live: true, out: q.out, happy: q.c.comX() > S.ROOM, glow: '#ffc928' }]; while (list.length < 24) list.push({ c: q.c, hide: true, z: 0, color: col }); return { list, x0: Math.min(-1.2, q.c.comX() - 2.4), x1, l0: 9, l1: 14 }; }
-      const lead = this.leader(); x1 = Math.max(3.4, Math.min(S.ROOM + 2, lead.x + 1.3));
-      if (this.phase === 'run') { hot = lead.x > 0.6 ? lead.q : null; list = this.tries.map(q => ({ c: q.c, z: zOf(q.k), color: col, live: true, out: q.out, fade: q.out ? 0.35 : 0, glow: q === hot ? '#ffc928' : null })); }
-      else if (this.phase === 'judge') { const a = ease(this.e * 2.2), sink = ease((this.e - 0.35) / 0.65); list = this.tries.map(q => { const won = q.rank < 12; return { c: q.c, z: zOf(q.k), color: col, live: false, out: q.out && !won, happy: won, fade: won ? 0 : 0.35 + 0.5 * a, y: won ? (q.out ? 0 : 0.18 * Math.sin(Math.PI * clamp(this.e * 1.6))) : -1.5 * sink, hide: !won && sink >= 1, shade: won ? 1 : 1 - sink, glow: q.rank ? won ? '#fff' : null : '#ffc928' }; }); }
-      else if (this.phase === 'born') { const e = ease(this.e); x1 = 3.4; list = this.tries.map(q => ({ c: q.c, z: zOf(q.k) * e, y: 0.55 * Math.sin(Math.PI * e), color: col, idle: true, hide: e < 0.02 && q.k !== 11, shade: e, glow: e < 0.25 ? '#ffc928' : null })); }
-      else { const a = this.phase === 'wait' ? 1 : this.e; x1 = 3.4; list = this.tries.map(q => { const won = q.rank < 12, e = ease(clamp(a * 1.5 - q.rank * 0.018)); if (!won) return { c: q.c, hide: true, z: 0, color: col }; const top = q.rank === 0; return { pose: mix(q.c, rest(n), e), c: q.c, z: zOf(q.k) * (1 - e), y: 0.7 * Math.sin(Math.PI * e), scale: top && e >= 1 ? 1 + 0.18 * Math.sin(Math.PI * clamp((a - 0.68) / 0.32)) : 1, hide: !top && e >= 1, color: col, happy: true, shade: 1 - 0.7 * Math.sin(Math.PI * e), glow: top ? '#ffc928' : '#fff' }; }); }
-      return { list, x0: -1.3, x1, l0: 0, l1: 23, hot };
+      const n = this.name, col = D.colorOf(n), zOf = k => (k - 11.5) * GAP, solo = this.phase === 'final' || this.phase === 'done'; let list, hot = null; const start = [[-0.7, zOf(0)], [-0.7, zOf(23)], [2.6, zOf(0)], [2.6, zOf(23)]];
+      if (solo) { const q = this.solo; list = [{ c: q.c, z: 0, color: col, live: true, out: q.out, happy: q.c.comX() > S.ROOM, glow: '#ffc928' }]; while (list.length < 24) list.push({ c: q.c, hide: true, z: 0, color: col }); return { list, at: [[q.c.comX() - 2.2, 0], [q.c.comX() + 1.6, 0], [q.c.comX(), 1.1], [q.c.comX(), -1.1]] }; }
+      const lead = this.leader(); let at = start;
+      if (this.phase === 'run') { hot = lead.x > 0.6 ? lead.q : null; list = this.tries.map(q => ({ c: q.c, z: zOf(q.k), color: col, live: true, out: q.out, fade: q.out ? 0.35 : 0, glow: q === hot ? '#ffc928' : null })); at = start.concat(this.tries.map(q => [q.c.comX() + 0.7, zOf(q.k)])); }
+      else if (this.phase === 'judge') { const a = ease(this.e * 2.2), sink = ease((this.e - 0.35) / 0.65); list = this.tries.map(q => { const won = q.rank < 12; return { c: q.c, z: zOf(q.k), color: col, live: false, out: q.out && !won, happy: won, fade: won ? 0 : 0.35 + 0.5 * a, y: won ? (q.out ? 0 : 0.18 * Math.sin(Math.PI * clamp(this.e * 1.6))) : -1.5 * sink, hide: !won && sink >= 1, shade: won ? 1 : 1 - sink, glow: q.rank ? won ? '#fff' : null : '#ffc928' }; }); at = start.concat(this.tries.map(q => [q.c.comX() + 0.7, zOf(q.k)])); }
+      else if (this.phase === 'born') { const e = ease(this.e); list = this.tries.map(q => ({ c: q.c, z: zOf(q.k) * e, y: 0.55 * Math.sin(Math.PI * e), color: col, idle: true, hide: e < 0.02 && q.k !== 11, shade: e, glow: e < 0.25 ? '#ffc928' : null })); }
+      else { const a = this.phase === 'wait' ? 1 : this.e; list = this.tries.map(q => { const won = q.rank < 12, e = ease(clamp(a * 1.5 - q.rank * 0.018)); if (!won) return { c: q.c, hide: true, z: 0, color: col }; const top = q.rank === 0; return { pose: mix(q.c, rest(n), e), c: q.c, z: zOf(q.k) * (1 - e), y: 0.7 * Math.sin(Math.PI * e), scale: top && e >= 1 ? 1 + 0.18 * Math.sin(Math.PI * clamp((a - 0.68) / 0.32)) : 1, hide: !top && e >= 1, color: col, happy: true, shade: 1 - 0.7 * Math.sin(Math.PI * e), glow: top ? '#ffc928' : '#fff' }; }); }
+      return { list, at, hot };
     }
   }
 
@@ -60,10 +60,10 @@
     make(j) { const n = AZ[j], r = this.replays[j], g = Math.min(this.gen, r.length); r.seek(g); const top = r.ranks(g)[0], end = this.last || this.gen > r.length, brain = end ? B[n].brains.final : r.pop[top.k].x, c = new S.Creature(n, brain, boards, end ? 0 : L.lesson(g - 1, 40)[0][1]); let best = 0; for (let k = 0; k < g; k++) best = Math.max(best, B[n].curve[k][0]); return { name: n, c, out: false, best: Math.min(10, best), end }; }
     update(dt, speed) {
       if (this.phase === 'load') { const t0 = performance.now(); while (this.next.length < 26 && performance.now() - t0 < 10) this.next.push(this.make(this.next.length)); if (this.next.length === 26) { this.cells = this.next; this.t = 0; this.acc = 0; this.phase = 'run'; } return; }
-      if (this.phase === 'run') { const lim = this.last ? 30 : L.TRY_SECONDS, end = () => this.t >= lim || this.still; spend(this, dt, speed === FAST ? 20 : speed, () => { this.t += S.DT; let on = 0; for (const q of this.cells) if (!(q.out && q.c.t > q.outAt + 1) && q.c.comX() < 10.35) { on++; q.c.step(); if (q.c.fell && !q.out) { q.out = true; q.outAt = q.c.t; q.at = q.c.comX(); q.c.muscles = false; } } this.still = !on; }, end); if (end()) { this.still = false; this.phase = this.last ? 'done' : 'hold'; this.e = 0; } return; }
+      if (this.phase === 'run') { const lim = this.last ? 30 : L.TRY_SECONDS, end = () => this.t >= lim || this.still; spend(this, dt, speed === FAST ? 20 : speed, () => { this.t += S.DT; let on = 0; for (const q of this.cells) if (!(q.out && q.c.t > q.outAt + 1) && q.c.comX() < 10.02) { on++; q.c.step(); if (q.c.fell && !q.out) { q.out = true; q.outAt = q.c.t; q.at = q.c.comX(); q.c.muscles = false; } } this.still = !on; }, end); if (end()) { this.still = false; this.phase = this.last ? 'done' : 'hold'; this.e = 0; } return; }
       if (this.phase === 'hold') { this.e += dt * Math.max(1, speed || 20); if (this.e > 0.9) this.begin(this.i + 1); }
     }
-    get words() { if (!this.cells) return 'Rebuilding every brain'; let n = 0; for (const q of this.cells) if (q.c.comX() >= S.ROOM) n++; const t = n ? `${n} of 26 at the far wall` : 'Nobody has crossed yet'; return this.phase === 'done' ? `${t}. ${AZ.filter(never).join(', ').replace(/, (\w)$/, ' and $1')} never learned to.` : `Each room: that letter’s best try of 24. ${t}.`; }
+    get words() { if (!this.cells) return 'Rebuilding every brain'; let n = 0; for (const q of this.cells) if (q.c.comX() >= S.ROOM) n++; const t = n ? `${n} of 26 at the far wall` : 'Nobody has crossed yet'; if (this.last && this.phase !== 'done') return `Each room: the brain that races. ${t}.`; return this.phase === 'done' ? `${t}. ${AZ.filter(never).join(', ').replace(/, (\w)$/, ' and $1')} never learned to.` : `Each room: that letter’s best try of 24. ${t}.`; }
   }
 
   /* ---------- the page ---------- */
@@ -131,17 +131,17 @@
   function paint(dt) {
     if (stageEl.offstage && !cut) return; const cv = $('room'), W = cv.clientWidth, box = $('room3');
     if (kind === 'everyone') {
-      const cols = wide(), k = [W, cols].join(); if (k !== wallKey) { wallKey = k; const rows = Math.ceil(26 / cols); stageEl.style.setProperty('--wall', Math.round((W / (cols * 11.75 + 0.3)) * (rows * 1.62 + 0.25)) + 'px'); }
+      const cols = wide(), k = [W, cols].join(); if (!W) return; if (k !== wallKey) { wallKey = k; const rows = Math.ceil(26 / cols); stageEl.style.setProperty('--wall', Math.round((W / (cols * 11.75 + 0.3)) * (rows * 1.46 + 0.25)) + 'px'); }
       if (!wall.cells) return; const h = cv.clientHeight;
       if (Gfx.on) { const st = Gfx.stage; st.mount(box); const v = st.wall(cols); v.draw(calm.matches ? 0.016 : dt, wall.cells); const a = v.project(0, 0), b = v.project(1, 1), sx = b.x - a.x, sy = b.y - a.y;
-        wall.cells.forEach((q, i) => { const x = (a.x + (i % cols) * v.W * sx) * W, y = (a.y - Math.floor(i / cols) * v.Hh * sy) * h, d = q.out ? q.at : q.c.comX(); tagAt(i, x + 8, y + 6, `${q.name}  ${d >= S.ROOM ? 'across' : m1(Math.max(0, d)) + (q.out ? ', fell' : '')}`, d >= S.ROOM ? 'far' : 'cell'); }); hideTags(26); }
+        wall.cells.forEach((q, i) => { const x = (a.x + (i % cols) * v.W * sx) * W, y = (a.y - Math.floor(i / cols) * v.Hh * sy) * h, d = q.out ? q.at : q.c.comX(); tagAt(i, x + 0.22 * sx * W, y + 5, `${q.name}\n${d >= S.ROOM ? '10 m' : m1(Math.max(0, d))}`, d >= S.ROOM ? 'far' : q.out ? 'down' : 'cell'); }); hideTags(26); }
       else if (!Gfx.waiting) { hideTags(0); D.room(cv, wall.cells, boards, { x: 5 }, { gap: 0.42, slant: W < 700 ? 0.2 : 0.4 }); }
       cut = false; return;
     }
     const r = room; if (Gfx.on) {
-      const st = Gfx.stage; st.mount(box); const v = st.practice(24, 0.5), q = r.scene(Gfx.mod.rest, Gfx.mod.mix), tall = W / cv.clientHeight < 1; v.open(r.name, r.floor); const solo = r.phase === 'final' || r.phase === 'done';
-      v.draw(dt, q.list, r.floor, { x0: q.x0, x1: q.x1, l0: q.l0, l1: q.l1, az: tall ? -0.5 : -0.62, el: solo ? 0.3 : tall ? 0.62 : 0.5, rate: solo ? 2.5 : 2, margin: 0.03, near: 5 }, cut || (calm.matches && r.phase === 'born'));
-      let n = 0; const h = cv.clientHeight, put = (t, text) => { const c = t.c, p = v.project(c.comX(), 1.15, (t.k - 11.5) * 0.5); if (p.x > 0.02 && p.x < 0.98 && p.y > 0.03) tagAt(n++, p.x * W, p.y * h, text); };
+      const st = Gfx.stage; st.mount(box); const v = st.practice(24, GAP), q = r.scene(Gfx.mod.rest, Gfx.mod.mix), tall = W / cv.clientHeight < 1; v.open(r.name, r.floor); const solo = r.phase === 'final' || r.phase === 'done';
+      v.draw(dt, q.list, r.floor, { points: q.at.flatMap(([x, z]) => [[x, 0, z], [x, 1.2, z]]), az: solo ? -0.35 : tall ? -0.55 : -0.82, el: solo ? 0.22 : tall ? 0.6 : 0.4, fov: 26, rate: solo ? 2.5 : 1.8, margin: 0.03, top: solo ? 0.1 : 0.05, near: 4 }, cut || (calm.matches && r.phase === 'born'));
+      let n = 0; const h = cv.clientHeight, put = (t, text) => { const c = t.c, p = v.project(c.comX(), 1.15, (t.k - 11.5) * GAP); if (p.x > 0.02 && p.x < 0.98 && p.y > 0.03) tagAt(n++, p.x * W, p.y * h, text); };
       if (r.phase === 'run' && q.hot) put(q.hot, m1(Math.max(0, q.hot.out ? q.hot.fellX : q.hot.c.comX()))); if (r.phase === 'judge' && r.e < 0.9) put(r.best, r.three ? 'Best' : 'Best, ' + m1(r.best.dist)); hideTags(n);
     } else if (!Gfx.waiting) { hideTags(0); const solo = r.phase === 'final' || r.phase === 'done', list = solo ? [{ name: r.name, c: r.solo.c, out: r.solo.out }] : r.tries.map(q => ({ name: r.name, c: q.c, out: q.out, fav: r.phase !== 'run' && r.phase !== 'born' && q.rank < 12 })); r.cam = (r.cam || 0) + ((solo ? r.solo.c.comX() : Math.max(0, r.leader().x - 1.5)) - (r.cam || 0)) * 0.08; D.room(cv, list, r.floor, { x: r.cam }, solo ? { gap: 1.7, wall: 0.8 } : { gap: 0.42, slant: 0.35 }); }
     cut = false;

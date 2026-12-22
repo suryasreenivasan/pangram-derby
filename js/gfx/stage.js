@@ -1,5 +1,5 @@
 /* The 3D view. It reads the simulation and draws it; it never writes to it. */
-import { THREE, Decals, Bits, INK, SUN, H, paint, Mold, rgb } from './kit.js';
+import { THREE, Decals, Bits, INK, SUN, H, paint, Mold, rgb, toy } from './kit.js';
 import { LetterSet, CALM } from './letters3d.js';
 import { Venue, writeLetters, drawLetter } from './venue.js';
 const S = self.Sim, ROOM = S.ROOM, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -47,16 +47,16 @@ class Rig {
 class HallView {
   constructor(stage, o) {
     this.stage = stage; this.scene = new THREE.Scene(); this.rig = new Rig(); this.t = 0; this.r = S.rng(4242);
-    this.venue = new Venue({ ...o, env: stage.env, fans: o.fans !== false && stage.level.fans }); this.scene.add(this.venue.group); this.scene.background = new THREE.Color(this.venue.tone); this.scene.fog = new THREE.Fog(this.venue.tone, 26, 70);
-    this.scene.add(new THREE.HemisphereLight('#fff4e6', '#2b5a6e', o.hall === 'race' ? 1.55 : 1.35)); const sun = this.sun = new THREE.DirectionalLight('#fff0d8', 2.7); this.scene.add(sun, sun.target);
+    this.venue = new Venue({ ...o, fans: o.fans !== false && stage.level.fans }); this.scene.add(this.venue.group); this.scene.background = new THREE.Color(this.venue.tone); this.scene.fog = new THREE.Fog(this.venue.tone, 26, 70);
+    this.scene.add(new THREE.HemisphereLight('#fff4e6', '#2b5a6e', o.hall === 'race' ? 1.9 : 1.75)); const sun = this.sun = new THREE.DirectionalLight('#fff0d8', 2.7); this.scene.add(sun, sun.target);
     const rim = new THREE.DirectionalLight('#9fd0ff', 0.7); rim.position.set(6, 5, -8); this.scene.add(rim);
     this.blobs = new Decals(o.names ? o.names.length * 5 : 130, { order: 2 }); this.marks = new Decals(900, { soft: false, order: 1 }); this.bits = new Bits(420); this.scene.add(this.blobs.mesh, this.marks.mesh, this.bits.mesh);
     if (o.names) this.cast(o.names);
   }
-  cast(names) { if (this.set) { this.scene.remove(this.set.group); this.set.group.traverse(m => { if (m.isBatchedMesh || m.isInstancedMesh) m.dispose(); }); } this.set = new LetterSet(names, { detail: this.stage.level.detail, env: this.stage.env }); this.scene.add(this.set.group); this.minds = names.map((n, i) => mind(n + i)); }
+  cast(names) { if (this.set) { this.scene.remove(this.set.group); this.set.group.traverse(m => { if (m.isBatchedMesh || m.isInstancedMesh) m.dispose(); }); } this.set = new LetterSet(names, { detail: this.stage.level.detail }); this.scene.add(this.set.group); this.minds = names.map((n, i) => mind(n + i)); }
   light(reach) {
     const L = this.stage.level, s = this.sun; s.castShadow = L.shadow > 0; const n = this.rig.now, f = this.rig.cam, d = new THREE.Vector3(); f.getWorldDirection(d); const k = d.y < -0.05 ? Math.min(-f.position.y / d.y, n.d * 1.4) : n.d, x = f.position.x + d.x * k, z = f.position.z + d.z * k, R = Math.min(11, Math.max(3.5, reach || n.d * n.tv * f.aspect * 1.25));
-    const cell = 2 * R / Math.max(1, L.shadow), sn = v => Math.round(v / cell) * cell; s.target.position.set(sn(x), 0, sn(z)); s.position.set(sn(x) - 5, 11, sn(z) + 6.5); s.target.updateMatrixWorld();
+    const cell = 2 * R / Math.max(1, L.shadow), sn = v => Math.round(v / cell) * cell; s.target.position.set(sn(x), 0, sn(z)); s.position.set(sn(x) - 5, 9.4, sn(z) + 8.8); s.target.updateMatrixWorld();
     if (L.shadow) { const c = s.shadow.camera; if (s.shadow.mapSize.x !== L.shadow) { s.shadow.mapSize.set(L.shadow, L.shadow); s.shadow.map && s.shadow.map.dispose(); s.shadow.map = null; } if (Math.abs((c.right || 0) - R) > 0.4) { c.left = -R; c.right = R; c.top = R; c.bottom = -R; c.near = 1; c.far = 34; c.updateProjectionMatrix(); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.02; } }
   }
   /* soft shadow right where each part meets (or nearly meets) the floor */
@@ -89,13 +89,13 @@ export class RaceView extends HallView {
   constructor(stage) { super(stage, { lanes: 26, gap: 0.56, names: self.ALPHABET, hall: 'race' }); this.podium(); }
   podium() {
     const g = this.stand = new THREE.Group(), half = this.venue.half; g.visible = false; g.position.set(5, 0, half + 3.4); this.scene.add(g); this.steps = [[0, 0.8, 1.45], [-1.5, 0.52, 1.4], [1.5, 0.34, 1.4]];
-    this.steps.forEach(([x, h, w], i) => { const m = new THREE.Mesh(new Mold().bar(-w / 2, h / 2, w / 2, h / 2, h, 1.25, 0.05, 2).build(), new THREE.MeshStandardMaterial({ color: [SUN, '#e9eef5', '#ff9d6e'][i], roughness: 0.5, envMap: this.stage.env, envMapIntensity: 0.4 })); m.position.x = x; m.castShadow = m.receiveShadow = true; g.add(m);
-      const n = new THREE.Mesh(new THREE.PlaneGeometry(h * 0.62, h * 0.62), new THREE.MeshBasicMaterial({ transparent: true, map: paint(128, 128, c => { c.fillStyle = INK; c.font = '800 118px "Segoe UI",system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(i + 1, 64, 106); }, { clamp: true }) })); n.position.set(x, h / 2, 0.632); g.add(n); });
+    this.steps.forEach(([x, h, w], i) => { const m = new THREE.Mesh(new Mold().bar(-w / 2, h / 2, w / 2, h / 2, h, 1.25, 0.05, 2).build(), toy([SUN, '#e9eef5', '#ff9d6e'][i], 0.35)); m.position.x = x; m.castShadow = m.receiveShadow = true; g.add(m);
+      const n = new THREE.Mesh(new THREE.PlaneGeometry(h * 0.62, h * 0.62), toy('#fff', 0, { extra: { transparent: true }, map: paint(128, 128, c => { c.fillStyle = INK; c.font = '800 118px "Segoe UI",system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(i + 1, 64, 106); }, { clamp: true }) })); n.position.set(x, h / 2, 0.632); g.add(n); });
   }
   /* Before the race everyone stands on risers, so every face can be seen and clicked. */
   risers() {
-    const cols = this.rig.cam.aspect > 1.75 ? 9 : this.rig.cam.aspect > 1.05 ? 7 : 5; if (this.cols === cols) return this.spots; this.cols = cols; if (this.steps3) this.scene.remove(this.steps3); const g = this.steps3 = new THREE.Group(), rows = Math.ceil(26 / cols), dx = 1.14, dy = 0.98, dz = 0.62, X = 5, Z = this.venue.half + 3.2; this.scene.add(g);
-    const face = new THREE.MeshLambertMaterial({ color: '#a83e5b' }), alt = new THREE.MeshLambertMaterial({ color: '#93365a' }), lip = new THREE.MeshLambertMaterial({ color: SUN }); for (let r = 1; r < rows; r++) { const a = new THREE.Mesh(new THREE.BoxGeometry(cols * dx + 0.5, r * dy, dz), r % 2 ? face : alt), b = new THREE.Mesh(new THREE.BoxGeometry(cols * dx + 0.5, 0.07, 0.05), lip); a.position.set(X, r * dy / 2, Z - r * dz); b.position.set(X, r * dy - 0.03, Z - r * dz + dz / 2); a.receiveShadow = a.castShadow = true; g.add(a, b); }
+    const cols = this.rig.cam.aspect > 1.75 ? 9 : this.rig.cam.aspect > 1.05 ? 7 : 5; if (this.cols === cols) return this.spots; this.cols = cols; if (this.steps3) this.scene.remove(this.steps3); const g = this.steps3 = new THREE.Group(), rows = Math.ceil(26 / cols), dx = 1.14, dy = 1.05, dz = 0.66, X = 5, Z = this.venue.half + 3.2; this.scene.add(g);
+    const face = toy('#a83e5b', 0.2), alt = toy('#93365a', 0.2), lip = toy(SUN, 0.2); for (let r = 1; r < rows; r++) { const a = new THREE.Mesh(new THREE.BoxGeometry(cols * dx + 0.5, r * dy, dz), r % 2 ? face : alt), b = new THREE.Mesh(new THREE.BoxGeometry(cols * dx + 0.5, 0.07, 0.05), lip); a.position.set(X, r * dy / 2, Z - r * dz); b.position.set(X, r * dy - 0.03, Z - r * dz + dz / 2); a.receiveShadow = a.castShadow = true; g.add(a, b); }
     this.photo = { x: X, z: Z, w: cols * dx, h: (rows - 1) * dy + 1.05 };
     return this.spots = self.ALPHABET.map((n, i) => { const top = Math.floor(i / cols), r = rows - 1 - top, inRow = top === rows - 1 ? 26 - top * cols : cols, p = rest(n), bp = S.blueprint(n); let l = 9, q = -9; bp.parts.forEach((b, k) => { for (let j = 0; j < b.pts.length; j += 2) { l = Math.min(l, b.pts[j] + p.x[k]); q = Math.max(q, b.pts[j] + p.x[k]); } }); return { x: X + ((i % cols) - (inRow - 1) / 2) * dx - (l + q) / 2, mid: (l + q) / 2, y: r * dy, z: Z - r * dz }; });
   }
@@ -163,7 +163,7 @@ export class PracticeView extends HallView {
     tries.forEach((q, i) => { const c = q.c, pose = q.pose || c, z = q.z === undefined ? this.venue.z(q.lane) : q.z, m = this.minds[i], hide = q.hide || q.scale === 0;
       let work = 0; if (q.live) for (let j = 0; j < c.nj; j++) work += Math.abs(c.jm[j]) / c.nj; this.set.set(i, { pose, x: q.x || 0, y: q.y || 0, z, scale: q.scale, hide, color: q.color, fade: q.fade || 0, glow: q.glow, pull: c && q.live ? this.lift(c) : null, eye: face(m, { out: q.out, happy: q.happy, idle: q.idle, tilt: q.live && !c.bp.rolls ? c.a[0] : 0, strain: q.live ? clamp(work / (S.STRENGTH * c.bp.mass * S.DT) * 1.6) : 0 }, t, dt) });
       if (!hide) nb = this.ground(nb, this.name, pose, z, q.x || 0, floor, q.shade === undefined ? 1 : q.shade); if (q.live && dt) this.contacts(c, z, floor, m, dt); });
-    this.blobs.show(nb); const pts = []; for (const x of [cam.x0, cam.x1]) for (const l of [cam.l0 || 0, cam.l1 === undefined ? this.venue.lanes - 1 : cam.l1]) for (const y of [0, 1.1]) pts.push([x, y, this.venue.z(l)]);
+    this.blobs.show(nb); const pts = cam.points || []; if (!cam.points) for (const x of [cam.x0, cam.x1]) for (const l of [cam.l0 || 0, cam.l1 === undefined ? this.venue.lanes - 1 : cam.l1]) for (const y of [0, 1.1]) pts.push([x, y, this.venue.z(l)]);
     this.rig.frame(pts, cam, dt, cut); this.light(); this.venue.tick(dt, 0); this.render(dt);
   }
 }
@@ -172,19 +172,24 @@ export class PracticeView extends HallView {
 export class WallView {
   constructor(stage, cols) {
     this.stage = stage; this.cols = cols; this.rows = Math.ceil(26 / cols); this.t = 0; const s = this.scene = new THREE.Scene(); s.background = new THREE.Color('#2c1d3f'); this.cam = new THREE.PerspectiveCamera(16, 1, 1, 400);
-    this.W = 11.75; this.Hh = 1.62; const { W, Hh } = this, X = c => c * W, Y = r => -r * Hh, w = cols * W, h = this.rows * Hh, deep = 1.0;
-    s.add(new THREE.HemisphereLight('#fff4e6', '#5a4a80', 1.9)); const sun = new THREE.DirectionalLight('#fff0d8', 2.3); sun.position.set(-7, 12, 24); s.add(sun);
-    const wood = new THREE.MeshLambertMaterial({ color: '#8a4b2f' }), lit = new THREE.MeshLambertMaterial({ color: '#b86a3f' }), box = (x, y, z, a, b, c, m) => { const q = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); q.position.set(x, y, z); s.add(q); };
+    this.W = 11.75; this.Hh = 1.46; const { W, Hh } = this, X = c => c * W, Y = r => -r * Hh, w = cols * W, h = this.rows * Hh, deep = 1.0;
+    this.light(s, w, h);
+    const wood = toy('#8a4b2f', 0.2), lit = toy('#b86a3f', 0.2), box = (x, y, z, a, b, c, m) => { const q = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); q.position.set(x, y, z); q.receiveShadow = q.castShadow = true; s.add(q); };
     for (let r = 0; r <= this.rows; r++) box(w / 2, Y(r) - 0.06, 0, w + 0.24, 0.12, deep, lit); for (let c = 0; c <= cols; c++) box(X(c), -h / 2 - 0.06, 0.01, 0.16, h + 0.12, deep, wood);
-    this.back = self.ALPHABET.map((n, i) => { const hue = i % 2 ? '#0f5257' : '#14636a', m = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh), new THREE.MeshLambertMaterial({ map: paint(1024, 136, (c, a, b) => { const k = a / W; c.fillStyle = hue; c.fillRect(0, 0, a, b); const x0 = 1.2; c.fillStyle = 'rgba(255,255,255,.10)'; for (let q = 0; q <= 10; q += 2) c.fillRect((x0 + q) * k, 0, 2, b); for (let j = 0; j < 9; j++) { c.fillStyle = j % 2 ? '#fff' : INK; c.fillRect((x0 + 10) * k, j * b / 9, 0.17 * k, b / 9); c.fillStyle = j % 2 ? INK : '#fff'; c.fillRect((x0 + 10.17) * k, j * b / 9, 0.17 * k, b / 9); }  }, { clamp: true }) })); m.position.set(X(i % cols) + W / 2, Y(Math.floor(i / cols)) - Hh / 2 - 0.06, -deep / 2); s.add(m); return m; });
-    this.set = new LetterSet(self.ALPHABET, { detail: 1, env: stage.env }); s.add(this.set.group); this.minds = self.ALPHABET.map(mind); this.blobs = new Decals(130); s.add(this.blobs.mesh);
+    this.back = self.ALPHABET.map((n, i) => { const hue = i % 2 ? '#0f5257' : '#14636a', m = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh), toy('#fff', 0, { map: paint(1024, 128, (c, a, b) => { const k = a / W; c.fillStyle = hue; c.fillRect(0, 0, a, b); const x0 = 1.2; c.fillStyle = 'rgba(255,255,255,.10)'; for (let q = 0; q <= 10; q += 2) c.fillRect((x0 + q) * k, 0, 2, b); const lamp = c.createRadialGradient(a * 0.5, 0, 0, a * 0.5, 0, a * 0.55); lamp.addColorStop(0, 'rgba(255,236,190,.30)'); lamp.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = lamp; c.fillRect(0, 0, a, b); const sh = c.createLinearGradient(0, 0, 0, b); sh.addColorStop(0, 'rgba(0,12,18,.62)'); sh.addColorStop(0.3, 'rgba(0,12,18,0)'); sh.addColorStop(0.86, 'rgba(0,12,18,0)'); sh.addColorStop(1, 'rgba(0,12,18,.4)'); c.fillStyle = sh; c.fillRect(0, 0, a, b); for (let j = 0; j < 9; j++) { c.fillStyle = j % 2 ? '#fff' : INK; c.fillRect((x0 + 10) * k, j * b / 9, 0.17 * k, b / 9); c.fillStyle = j % 2 ? INK : '#fff'; c.fillRect((x0 + 10.17) * k, j * b / 9, 0.17 * k, b / 9); }  }, { clamp: true }) })); m.position.set(X(i % cols) + W / 2, Y(Math.floor(i / cols)) - Hh / 2 - 0.06, -deep / 2); m.receiveShadow = true; s.add(m); return m; });
+    this.set = new LetterSet(self.ALPHABET, { detail: 1 }); s.add(this.set.group); this.minds = self.ALPHABET.map(mind); this.blobs = new Decals(130); s.add(this.blobs.mesh);
     // the furthest each letter has got so far: a little flag on the back wall
-    this.flag = new THREE.InstancedMesh(new Mold().bar(0, 0, 0, 1.2, 0.045, 0.04, 0.01, 1).bar(0.02, 1.08, 0.3, 1.08, 0.22, 0.03, 0.01, 1).build(), new THREE.MeshLambertMaterial({ color: SUN }), 26); this.flag.frustumCulled = false; s.add(this.flag);
+    this.flag = new THREE.InstancedMesh(new Mold().bar(0, 0, 0, 1.2, 0.045, 0.04, 0.01, 1).bar(0.02, 1.08, 0.3, 1.08, 0.22, 0.03, 0.01, 1).build(), toy(SUN, 0.2), 26); this.flag.frustumCulled = false; s.add(this.flag);
+  }
+  /* The same three lights as the halls, so that the same shaders fit; the shadows give each little room its depth. */
+  light(s, w, h) {
+    const L = this.stage.level, sun = this.sun = new THREE.DirectionalLight('#fff0d8', 2.3), rim = new THREE.DirectionalLight('#9fd0ff', 0.4), R = Math.max(w, h) / 2 + 1, c = sun.shadow.camera; s.add(new THREE.HemisphereLight('#fff4e6', '#5a4a80', 1.7), sun, sun.target, rim); rim.position.set(6, 5, 8);
+    sun.target.position.set(w / 2, -h / 2, 0); sun.position.set(w / 2 - 5, -h / 2 + 9, 16); sun.castShadow = L.shadow > 0; sun.shadow.mapSize.set(2048, 2048); Object.assign(c, { left: -R, right: R, top: R, bottom: -R, near: 1, far: 40 }); c.updateProjectionMatrix(); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
   }
   at(i) { return { x: (i % this.cols) * this.W + 1.2, y: -Math.floor(i / this.cols) * this.Hh - this.Hh + 0.0 }; }
   draw(dt, cells) {
     this.t += dt; let nb = 0; const m = new THREE.Matrix4(), rows = this.rows, w = this.cols * this.W + 0.3, h = rows * this.Hh + 0.3, tv = Math.tan(this.cam.fov * Math.PI / 360), d = Math.max(h / 2 / tv, w / 2 / tv / this.cam.aspect) + 0.5;
-    cells.forEach((q, i) => { const o = this.at(i), p = q.c, x = Math.max(-1.0, Math.min(10.35, p.comX())) - p.comX(), out = q.out; this.set.set(i, { pose: p, x: o.x + x, y: o.y, z: 0.05, color: self.Draw.colorOf(q.name), fade: out ? 0.4 : 0, eye: face(this.minds[i], { out, happy: p.comX() >= ROOM, tilt: p.bp.rolls ? 0 : p.a[0] }, this.t, dt), glow: q.glow });
+    cells.forEach((q, i) => { const o = this.at(i), p = q.c, x = Math.max(-0.6, Math.min(10.02, p.comX())) - p.comX(), out = q.out; this.set.set(i, { pose: p, x: o.x + x, y: o.y, z: 0.05, color: self.Draw.colorOf(q.name), fade: out ? 0.4 : 0, eye: face(this.minds[i], { out, happy: p.comX() >= ROOM, tilt: p.bp.rolls ? 0 : p.a[0] }, this.t, dt), glow: q.glow });
       const P = p.bp.parts; for (let k = 0; k < P.length; k++) { const a = 0.5 * Math.exp(-Math.max(0, p.y[k] - P[k].rad * 0.8) * 3); this.blobs.put(nb++, p.x[k] + o.x + x, o.y + 0.01, 0.05, P[k].rad * 0.8, 0.22, 0, 0.05, 0.02, 0.05, a); }
       m.makeScale(1, 1, 1).setPosition(o.x + clamp(q.best, -0.9, 10), o.y, -0.42); this.flag.setMatrixAt(i, m); });
     this.blobs.show(nb); this.flag.instanceMatrix.needsUpdate = true; this.set.flush(); this.set.width.value = Math.max(0.022, 1.1 * h / this.stage.h); this.set.halo.value = this.set.width.value * 2.4;
@@ -200,9 +205,6 @@ export class Stage {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.info.autoReset = true;
     const info = this.gl.getContext().getExtension('WEBGL_debug_renderer_info'); this.gpu = info ? this.gl.getContext().getParameter(info.UNMASKED_RENDERER_WEBGL) : ''; this.software = /swiftshader|basic render|llvmpipe|software/i.test(this.gpu);
     this.auto = level === 'auto'; this.levelName = this.auto ? (this.software ? 'low' : Math.min(screen.width, screen.height) < 700 || /intel|mali|adreno|powervr/i.test(this.gpu) ? 'medium' : 'high') : level; this.views = {}; this.w = this.h = 1; this.slow = 0; this.frames = 0;
-    const room = new THREE.Scene(), pan = (x, y, z, w, h, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
-    room.add(new THREE.Mesh(new THREE.BoxGeometry(20, 12, 20), new THREE.MeshBasicMaterial({ color: '#8a7f8c', side: THREE.BackSide }))); pan(-4, 5.4, 2, 5, 3, '#fff1d6', 7); pan(4, 5.4, 1, 3, 3, '#fff1d6', 5); pan(8, 1, -4, 2, 7, '#a9d4ff', 3); pan(0, 1, 9, 8, 2, '#ffd2b0', 1.6);
-    const pm = new THREE.PMREMGenerator(this.gl); this.env = pm.fromScene(room, 0.03).texture; pm.dispose();
   }
   get level() { return LEVELS[this.levelName]; }
   setLevel(name) { this.auto = name === 'auto'; if (this.auto) return; this.swap(name); }
@@ -210,6 +212,10 @@ export class Stage {
   mount(el) { if (this.canvas.parentNode !== el) el.appendChild(this.canvas); this.fit(el); }
   fit(el) { const w = el.clientWidth, h = el.clientHeight, d = Math.min(self.devicePixelRatio || 1, this.level.dpr) * (this.level.dpr < 1 ? 1 : 1), r = this.level.dpr < 1 ? this.level.dpr : d, key = w + 'x' + h + 'x' + r; if (key === this.box || !w || !h) return; this.box = key; this.w = w; this.h = h; this.gl.setPixelRatio(r); this.gl.setSize(w, h, false); }
   view(key, make) { const v = this.views[key] || (this.views[key] = make()), c = v.cam || v.rig.cam; if (c.aspect !== this.w / this.h) { c.aspect = this.w / this.h; if (v.rig) v.rig.now = null; } return v; }
+  /* Build every shader the halls need before showing anything, without freezing the page meanwhile. */
+  async warm(race) {
+    const v = this.race(); v.open(race); v.risers(); v.stand.visible = true; v.rig.frame([[0, 0, 0], [3, 1, 3]], { az: 0, el: 0.5 }, 0, true); v.light(); const t = performance.now(); await this.gl.compileAsync(v.scene, v.rig.cam); this.warmth = Math.round(performance.now() - t);
+  }
   race() { return this.view('race', () => new RaceView(this)); }
   practice(lanes, gap) { return this.view('p' + lanes, () => new PracticeView(this, lanes, gap)); }
   wall(cols) { return this.view('w' + cols, () => new WallView(this, cols)); }

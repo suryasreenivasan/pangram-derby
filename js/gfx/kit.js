@@ -47,6 +47,19 @@ export function paint(w, h, draw, o = {}) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 
+/* One material for nearly everything: soft daylight plus a painted-on reflection of a bright hall, stronger at the edges.
+   Sharing it matters. Every different shader takes the graphics driver up to a second to build on a small laptop. */
+const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.colorSpace = THREE.SRGBColorSpace; blank.needsUpdate = true;
+export const HALL = `
+vec3 hall(vec3 r){vec3 c=mix(vec3(.16,.13,.22),vec3(.95,.86,.78),smoothstep(-.35,.75,r.y));c+=vec3(3.,2.75,2.3)*smoothstep(.86,.97,dot(r,vec3(-.36,.86,.36)));c+=vec3(.5,.75,1.)*smoothstep(.8,1.,dot(r,vec3(.8,.35,-.48)));return c;}
+vec3 sheen(vec3 light,vec3 nrm,vec3 view,float k,float sharp){vec3 r=(vec4(reflect(-view,nrm),0.)*viewMatrix).xyz;float f=1.-clamp(dot(nrm,view),0.,1.);return light+hall(normalize(r))*k*(sharp+(1.-sharp)*f*f*f);}
+`;
+export function toy(color, shine = 0.35, o = {}) {
+  const m = new THREE.MeshLambertMaterial({ color, map: o.map || blank, ...o.extra }), u = { value: shine };
+  m.onBeforeCompile = s => { s.uniforms.uShine = u; if (o.uniforms) Object.assign(s.uniforms, o.uniforms); s.fragmentShader = 'uniform float uShine;\n' + s.fragmentShader.replace('void main() {', HALL + 'void main() {').replace('#include <opaque_fragment>', 'outgoingLight=sheen(outgoingLight,normal,normalize(vViewPosition),uShine,.16);\n#include <opaque_fragment>'); if (o.vertex) s.vertexShader = o.vertex(s.vertexShader); };
+  m.customProgramCacheKey = () => 'toy' + (o.key || ''); return m;
+}
+
 /* Flat marks on the floor: soft shadows and scuffs. A ring buffer, one draw call. */
 export class Decals {
   constructor(max, { soft = true, order = 1 } = {}) {

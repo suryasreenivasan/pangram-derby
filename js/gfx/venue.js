@@ -1,7 +1,7 @@
 /* The places: a race hall with bleachers full of punctuation, and quieter practice halls. */
-import { THREE, Mold, H, INK, SUN, paint } from './kit.js';
+import { THREE, Mold, H, INK, SUN, paint, toy, HALL } from './kit.js';
 const S = self.Sim, X0 = S.X0, CELL = S.CELL, N = S.NCELL;
-const rnd = seed => S.rng(seed);
+const CREAM = new THREE.Color('#fff'), rnd = seed => S.rng(seed);
 
 /* ---------- floor materials, painted by hand (well, by loop) ---------- */
 const grain = (c, w, h, r, n, dark, alongX = true) => { for (let i = 0; i < n; i++) { const y = r() * h, x = r() * w, l = (0.1 + r() * 0.5) * w; c.strokeStyle = r() < 0.5 ? `rgba(0,0,0,${dark * r()})` : `rgba(255,255,255,${dark * 0.6 * r()})`; c.lineWidth = 0.6 + r() * 1.6; c.beginPath(); if (alongX) { c.moveTo(x, y); c.bezierCurveTo(x + l * 0.3, y + (r() - 0.5) * 7, x + l * 0.6, y + (r() - 0.5) * 7, x + l, y); } else { c.moveTo(y, x); c.lineTo(y, x + l); } c.stroke(); } };
@@ -23,12 +23,12 @@ const texOf = {};
 const floorTex = k => texOf[k] || (texOf[k] = paint(k === 'polish' ? 512 : 1024, k === 'polish' ? 512 : 1024, TEX[k].draw));
 
 /* Lanes, metre lines, the chequered finish and pools of lamp light are drawn in the floor's own shader, so they stay crisp at any zoom. */
-function floorMaterial(kind, u, env) {
-  const m = new THREE.MeshStandardMaterial({ map: floorTex(kind), roughness: TEX[kind].rough, metalness: 0, envMap: env, envMapIntensity: kind === 'polish' ? 0.55 : 0.3 });
+function floorMaterial(kind, u) {
+  const m = new THREE.MeshLambertMaterial({ map: floorTex(kind) });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, { uSize: { value: TEX[kind].size } });
+    Object.assign(s.uniforms, u, { uSize: { value: TEX[kind].size }, uShine: { value: (1 - TEX[kind].rough) * 0.35 } });
     s.vertexShader = 'attribute float gloss;varying float vGloss;varying vec3 vW;uniform float uSize;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=vec2(position.x,-position.z)/uSize;vW=position;vGloss=gloss;');
-    s.fragmentShader = 'varying float vGloss;varying vec3 vW;uniform float uHalf,uGap,uLit,uTrack;\nfloat ln(float d,float a,float w){a=max(a,1e-4);return (1.-smoothstep(w,w+a*1.2,abs(d)))*min(1.,w*3./a);}\n' + s.fragmentShader
+    s.fragmentShader = 'varying float vGloss;varying vec3 vW;uniform float uHalf,uGap,uLit,uTrack,uShine;\n' + HALL + 'float ln(float d,float a,float w){a=max(a,1e-4);return (1.-smoothstep(w,w+a*1.2,abs(d)))*min(1.,w*3./a);}\n' + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         float z=vW.z,x=vW.x,inT=step(abs(z),uHalf);
         diffuseColor.rgb=mix(diffuseColor.rgb*.62,diffuseColor.rgb,max(inT,1.-uTrack));
@@ -40,7 +40,7 @@ function floorMaterial(kind, u, env) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.62,.66),vGloss*.28);
         float fx=(x-${S.ROOM.toFixed(1)})/.17;if(fx>0.&&fx<3.&&inT>.5){vec2 g=vec2(fx,(z+uHalf)/(uGap/3.));float ck=mod(floor(g.x)+floor(g.y),2.);float blur=clamp(fwidth(g.y)*1.3-.3,0.,1.);ck=mix(ck,.5,blur);diffuseColor.rgb=mix(vec3(.012,.011,.045),vec3(.95),ck);}
         vec2 pq=vec2(mod(x+1.,4.)-2.,(abs(z)-uHalf*.45)*.75);float pool=exp(-dot(pq,pq)*.22);diffuseColor.rgb*=mix(1.,.66+.52*pool,uLit);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,vGloss);');
+      .replace('#include <opaque_fragment>', 'outgoingLight=sheen(outgoingLight,normal,normalize(vViewPosition),mix(uShine,.62,vGloss),.10+.10*vGloss);\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'floor'; return m;
 }
@@ -74,10 +74,10 @@ const MARKS = [
   { e: [.3, .5], s: [[[.3, .14], [.3, .86]], [[-.05, .5], [.65, .5]]], d: [] },
   { e: [.2, .18], s: [], d: [[.2, .2, .2]] },
 ];
-function crowd(group, seats, u, env) {
+function crowd(group, seats, u) {
   const r = rnd(77), geos = MARKS.map(k => { const m = new Mold(); for (const s of k.s) s.forEach(([x, y], i) => { if (i) m.bar(...s[i - 1], x, y, 0.19, 0.2, 0.05, 1); if (i && i < s.length - 1) m.coin(x, y, 0.095, 0.2, 0.05, 10, 1); }); for (const [x, y, q] of k.d) m.coin(x, y, q, 0.24, 0.06, 14, 1); return m.build(); });
   const bob = 'uniform float uT,uJoy;\nfloat bob(float x){float h=fract(sin(x*12.9898)*43758.5);return abs(sin(uT*(3.+4.*h)+h*6.28))*(.02+.30*uJoy*(.4+.6*h));}\n';
-  const mat = new THREE.MeshLambertMaterial(); mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = bob + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y+=bob(floor(batchingMatrix[3].x*50.+.5));'); };
+  const mat = toy('#fff', 0.25, { key: 'bob', uniforms: u, vertex: v => bob + v.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y+=bob(floor(batchingMatrix[3].x*50.+.5));') });
   const b = new THREE.BatchedMesh(seats.length, geos.reduce((a, g) => a + g.attributes.position.count, 0), geos.reduce((a, g) => a + g.index.count, 0), mat); b.perObjectFrustumCulled = false; b.sortObjects = false; b.frustumCulled = false;
   const ids = geos.map(g => b.addGeometry(g)), m = new THREE.Matrix4(), col = new THREE.Color(), tones = ['#e8806a', '#d9687a', '#b65a86', '#8c5596', '#f09a72', '#c9738f', '#7a5ea6'];
   const dots = (R, color, zf) => { const g = new THREE.CircleGeometry(R, 10), q = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color }), seats.length * 2), ph = new Float32Array(seats.length * 2); g.setAttribute('ph', new THREE.InstancedBufferAttribute(ph, 1)); q.material.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = 'attribute float ph;' + bob + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y+=bob(ph);'); }; q.frustumCulled = false; group.add(q); return { q, ph, zf }; };
@@ -89,12 +89,12 @@ function crowd(group, seats, u, env) {
 
 /* ---------- halls ---------- */
 export class Venue {
-  constructor({ lanes, gap, env, names = null, hall = 'race', fans = true }) {
-    Object.assign(this, { lanes, gap, env }); this.half = lanes * gap / 2; const race = hall === 'race', g = this.group = new THREE.Group(), half = this.half;
-    this.u = { uHalf: { value: half }, uGap: { value: gap }, uLit: { value: 1 }, uTrack: { value: 1 } }; this.cu = { uT: { value: 0 }, uJoy: { value: 0 } };
+  constructor({ lanes, gap, names = null, hall = 'race', fans = true }) {
+    Object.assign(this, { lanes, gap }); this.half = lanes * gap / 2; const race = hall === 'race', g = this.group = new THREE.Group(), half = this.half;
+    this.u = { uHalf: { value: half }, uGap: { value: gap }, uLit: { value: 1 }, uTrack: { value: race ? 1 : 0.55 } }; this.cu = { uT: { value: 0 }, uJoy: { value: 0 } };
     this.track = new THREE.Group(); g.add(this.track); this.mats = {};
     const P = race ? { wall: '#f39a80', top: '#ffd0b8', trim: '#c5455a', step: ['#a83e5b', '#8f3558'], write: '#fff3df' } : { wall: '#4d3f86', top: '#7a67b8', trim: '#2f2a63', step: ['#3b3372', '#332c66'], write: '#ffc928' }; this.tone = P.wall;
-    const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; g.add(m); return m; }, lam = c => new THREE.MeshLambertMaterial({ color: c });
+    const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; g.add(m); return m; }, lam = c => toy(c, 0.2);
     const back = -half - (race ? 5.3 : 1.7), W = 46, tall = race ? 6.4 : 4.4;
     // back wall: a painted frieze with every letter in it
     const text = race ? 'THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG' : 'PRACTICE MAKES PERFECT';
@@ -102,26 +102,26 @@ export class Venue {
       const fy = race ? 1.35 : 2.35, fh = race ? 0.95 : 1.35; c.fillStyle = P.trim; c.fillRect(0, fy * k, w, fh * k); c.fillStyle = SUN; c.fillRect(0, (fy - 0.1) * k, w, 0.1 * k); c.fillRect(0, (fy + fh) * k, w, 0.1 * k);
       const probe = document.createElement('canvas').getContext('2d'), unit = writeLetters(probe, text, 0, 0, 100, INK) / 100, size = Math.min(0.8, (race ? 20.5 : 24) / unit), len = unit * size * k; writeLetters(c, text, (w - len) / 2 + (race ? 0.6 : 1) * k, (fy + fh / 2 + size / 2) * k, size * k, P.write);
       if (!race) { c.fillStyle = 'rgba(0,0,0,.12)'; for (let x = 0; x < W; x += 1) c.fillRect(x * k, (fy + fh + 0.1) * k, 0.5 * k, h); } }, { clamp: true });
-    mesh(new THREE.PlaneGeometry(W, tall), new THREE.MeshLambertMaterial({ map: wall }), 4, tall / 2, back);
+    mesh(new THREE.PlaneGeometry(W, tall), toy('#fff', 0, { map: wall }), 4, tall / 2, back);
     // finish-end wall
     const end = paint(1024, 512, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, P.top); gr.addColorStop(1, P.wall); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.fillStyle = P.trim; c.fillRect(0, h * 0.8, w, h * 0.2); for (let i = 0; i < 9; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.05)'; c.beginPath(); c.moveTo(w / 2, h); c.arc(w / 2, h, w, Math.PI + i * Math.PI / 9, Math.PI + (i + 1) * Math.PI / 9); c.fill(); } }, { clamp: true });
-    const ew = mesh(new THREE.PlaneGeometry(half * 2 + 26, tall), new THREE.MeshLambertMaterial({ map: end }), race ? 18 : 15, tall / 2, back + half + 13); ew.rotation.y = -Math.PI / 2;
+    const ew = mesh(new THREE.PlaneGeometry(half * 2 + 26, tall), toy('#fff', 0, { map: end }), race ? 18 : 15, tall / 2, back + half + 13); ew.rotation.y = -Math.PI / 2;
     // bleachers
-    if (race) { const seats = []; for (let r = 0; r < 4; r++) { const z = -half - 1.5 - r * 0.95, y = 0.35 + r * 0.5; mesh(new THREE.BoxGeometry(24, y, 0.95), lam(P.step[r % 2]), 5.2, y / 2, z); mesh(new THREE.BoxGeometry(24, 0.06, 0.12), lam(SUN), 5.2, y + 0.005, z + 0.45); if (fans) for (let x = -6.4 + (r % 2) * 0.35; x < 16.6; x += 0.74) seats.push([x, y, z - 0.1]); } if (fans) this.fans = crowd(g, seats, this.cu, env); }
+    if (race) { const seats = []; for (let r = 0; r < 4; r++) { const z = -half - 1.5 - r * 0.95, y = 0.35 + r * 0.5; mesh(new THREE.BoxGeometry(24, y, 0.95), lam(P.step[r % 2]), 5.2, y / 2, z); mesh(new THREE.BoxGeometry(24, 0.06, 0.12), lam(SUN), 5.2, y + 0.005, z + 0.45); if (fans) for (let x = -6.4 + (r % 2) * 0.35; x < 16.6; x += 0.74) seats.push([x, y, z - 0.1]); } if (fans) this.fans = crowd(g, seats, this.cu); }
     // lamps
-    const shade = new THREE.LatheGeometry([[0.06, 0.5], [0.1, 0.42], [0.2, 0.36], [0.44, 0.06], [0.47, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 20), lampMat = new THREE.MeshLambertMaterial({ color: race ? '#c5455a' : '#ffc928', side: THREE.DoubleSide }), glow = new THREE.MeshBasicMaterial({ color: '#fff3c9' });
+    const shade = new THREE.LatheGeometry([[0.06, 0.5], [0.1, 0.42], [0.2, 0.36], [0.44, 0.06], [0.47, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 20), lampMat = toy(race ? '#c5455a' : '#ffc928', 0.5), glow = toy('#fffbe8', 0.9);
     for (let i = 0; i < 4; i++) { const x = -1 + i * 4 + 2, z = -half - 0.4; mesh(shade, lampMat, x, 3.15, z); const b = mesh(new THREE.SphereGeometry(0.2, 12, 8), glow, x, 3.15, z); b.receiveShadow = false; mesh(new THREE.CylinderGeometry(0.018, 0.018, 4), lam(INK), x, 5.6, z); }
     // finish posts with flags
     const post = new Mold().bar(0, 0, 0, 2.3, 0.14, 0.14, 0.04, 1).build();
-    for (const z of [-half - 0.28, half + 0.28]) { mesh(post, lam(SUN), S.ROOM + 0.25, 0, z).castShadow = true; const f = paint(128, 96, (c, w, h) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : INK; c.fillRect(i * w / 4, j * h / 3, w / 4, h / 3); } }); mesh(new THREE.PlaneGeometry(0.72, 0.54), new THREE.MeshLambertMaterial({ map: f, side: THREE.DoubleSide }), S.ROOM + 0.67, 2.0, z); }
+    for (const z of [-half - 0.28, half + 0.28]) { mesh(post, lam(SUN), S.ROOM + 0.25, 0, z).castShadow = true; const f = paint(128, 96, (c, w, h) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : INK; c.fillRect(i * w / 4, j * h / 3, w / 4, h / 3); } }); mesh(new THREE.BoxGeometry(0.72, 0.54, 0.012), toy('#fff', 0.1, { map: f }), S.ROOM + 0.67, 2.0, z); }
     // start boxes: the lane's own letter, painted on the floor
     if (names) { const A = paint(2048, 1024, (c, w, h) => names.forEach((n, i) => { const k = w / 7 / 1.25, cx = (i % 7) * w / 7, cy = Math.floor(i / 7) * h / 4; drawLetter(c, n, cx + (w / 7 - (widthOf(n) - 0.1) * k * 0.82) / 2, cy + h / 4 * 0.9, k * 0.82, '#fff'); }));
       const p = [], uv = [], ix = [], nn = []; names.forEach((n, i) => { const z = this.z(i), s = gap * 0.44, o = p.length / 3, a = (i % 7) / 7, b = 1 - (Math.floor(i / 7) + 1) / 4, x = -1.45; p.push(x - s, 0.004, z + s, x + s, 0.004, z + s, x + s, 0.004, z - s, x - s, 0.004, z - s); uv.push(a, b, a + 1 / 7, b, a + 1 / 7, b + 0.25, a, b + 0.25); for (let q = 0; q < 4; q++) nn.push(0, 1, 0); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); geo.setIndex(ix);
-      const m = mesh(geo, new THREE.MeshLambertMaterial({ map: A, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })); m.renderOrder = 1; }
+      const m = mesh(geo, toy('#fff', 0, { map: A, extra: { transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 } })); m.renderOrder = 1; }
   }
   z(lane) { return (lane - (this.lanes - 1) / 2) * this.gap; }
-  mat(kind) { return this.mats[kind] || (this.mats[kind] = floorMaterial(kind, this.u, this.env)); }
+  mat(kind) { return this.mats[kind] || (this.mats[kind] = floorMaterial(kind, this.u)); }
   setFloor(floor) {
     if (this.floor === floor) return; this.floor = floor; for (const m of [...this.track.children]) { this.track.remove(m); m.geometry.dispose(); }
     const half = this.half, add = (g, m) => { const q = new THREE.Mesh(g, m); q.receiveShadow = true; this.track.add(q); return q; }, at = x => Math.round((x - X0) / CELL);
@@ -130,15 +130,15 @@ export class Venue {
     const cuts = floor.zones.map(z => { let a = at(z.a), b = at(z.b); while (b < N - 2 && floor.h[b] > 0) b++; while (floor.h[a] > 0 && a > 1) a--; return { k: z.k, a, b }; }); for (let i = 1; i < cuts.length; i++) cuts[i].a = Math.max(cuts[i].a, cuts[i - 1].b);
     let i = 0; const last = N - 2, base = this.mat('boards'); for (const c of [...cuts, { a: last, b: last }]) { if (c.a > i) add(strip(floor, i, c.a, -half, half), base); if (c.b > c.a) add(strip(floor, c.a, c.b, -half, half, true), this.mat(c.k)); i = c.b; }
     for (const s of [-1, 1]) add(strip(flat, 0, last, s < 0 ? -half - 14 : half, s < 0 ? -half : half + 16), base);
-    const far = new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2); add(far, new THREE.MeshLambertMaterial({ color: '#0b3a3f' })).position.y = -0.03;
+    const far = new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2); add(far, toy('#0b3a3f', 0)).position.y = -0.03;
     // edging strips, rug fringe, hazard tape and real crumbs
     const trim = (x, w, mat) => { const y = Math.max(0, S.floorAt(floor, x)); const q = add(new THREE.BoxGeometry(w, 0.012, half * 2), mat); q.position.set(x, y + 0.004, 0); };
     for (const c of cuts) {
       const xa = X0 + c.a * CELL, xb = X0 + c.b * CELL;
-      if (c.k === 'ramp') { const t = this.tape || (this.tape = new THREE.MeshLambertMaterial({ map: paint(64, 64, (q, w) => { q.fillStyle = SUN; q.fillRect(0, 0, w, w); q.fillStyle = INK; for (let k = -1; k < 2; k++) { q.beginPath(); q.moveTo(k * w, w); q.lineTo(k * w + w, 0); q.lineTo(k * w + w * 1.5, 0); q.lineTo(k * w + w / 2, w); q.fill(); } }) })); for (const x of [xa + 0.05, xb - 0.05]) { const g = new THREE.PlaneGeometry(0.12, half * 2).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setY(k, u.getY(k) * half * 2 / 0.24); add(g, t).position.set(x, S.floorAt(floor, x) + 0.012, 0); } }
-      else if (c.k === 'rug') { const n = Math.round(half * 2 / 0.09), f = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.014, 0.03), this.cord || (this.cord = new THREE.MeshLambertMaterial({ color: '#ffe0a8' })), n * 2), m = new THREE.Matrix4(), r = rnd(8); for (let k = 0; k < n * 2; k++) { m.makeRotationY((r() - 0.5) * 0.5).setPosition((k % 2 ? xb + 0.08 : xa - 0.08), 0.01, -half + (Math.floor(k / 2) + 0.5) * 0.09); f.setMatrixAt(k, m); } this.track.add(f); }
-      else trim(xa, 0.05, this.brass || (this.brass = new THREE.MeshStandardMaterial({ color: '#d9a94a', roughness: 0.35, metalness: 0.7, envMap: this.env }))), trim(xb, 0.05, this.brass);
-      if (c.k === 'crumbs') { const spots = []; for (let k = c.a; k < c.b; k++) if (floor.h[k] > 0) spots.push(k); const per = this.lanes * 5, r = rnd(floor.seed + 3), f = new THREE.InstancedMesh(this.bit || (this.bit = new THREE.IcosahedronGeometry(1, 0)), this.bake || (this.bake = new THREE.MeshLambertMaterial({ color: '#fff', flatShading: true })), Math.max(1, spots.length * per)), m = new THREE.Matrix4(), e = new THREE.Euler(), col = new THREE.Color(), q = new THREE.Quaternion(); let n = 0;
+      if (c.k === 'ramp') { const t = this.tape || (this.tape = toy('#fff', 0.1, { map: paint(64, 64, (q, w) => { q.fillStyle = SUN; q.fillRect(0, 0, w, w); q.fillStyle = INK; for (let k = -1; k < 2; k++) { q.beginPath(); q.moveTo(k * w, w); q.lineTo(k * w + w, 0); q.lineTo(k * w + w * 1.5, 0); q.lineTo(k * w + w / 2, w); q.fill(); } }) })); for (const x of [xa + 0.05, xb - 0.05]) { const g = new THREE.PlaneGeometry(0.12, half * 2).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setY(k, u.getY(k) * half * 2 / 0.24); add(g, t).position.set(x, S.floorAt(floor, x) + 0.012, 0); } }
+      else if (c.k === 'rug') { const n = Math.round(half * 2 / 0.09), f = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.014, 0.03), this.cord || (this.cord = toy('#ffe0a8', 0)), n * 2), m = new THREE.Matrix4(), r = rnd(8); for (let k = 0; k < n * 2; k++) { m.makeRotationY((r() - 0.5) * 0.5).setPosition((k % 2 ? xb + 0.08 : xa - 0.08), 0.01, -half + (Math.floor(k / 2) + 0.5) * 0.09); f.setMatrixAt(k, m); } for (let k = 0; k < n * 2; k++) f.setColorAt(k, CREAM); this.track.add(f); }
+      else trim(xa, 0.05, this.brass || (this.brass = toy('#c08f36', 0.8))), trim(xb, 0.05, this.brass);
+      if (c.k === 'crumbs') { const spots = []; for (let k = c.a; k < c.b; k++) if (floor.h[k] > 0) spots.push(k); const per = this.lanes * 5, r = rnd(floor.seed + 3), f = new THREE.InstancedMesh(this.bit || (this.bit = new THREE.IcosahedronGeometry(1, 0)), this.bake || (this.bake = toy('#fff', 0.1)), Math.max(1, spots.length * per)), m = new THREE.Matrix4(), e = new THREE.Euler(), col = new THREE.Color(), q = new THREE.Quaternion(); let n = 0;
         for (const k of spots) for (let j = 0; j < per; j++) { const hh = floor.h[k], s = hh * (0.5 + r() * 0.45), x = X0 + k * CELL + (r() - 0.5) * 0.09; m.compose(new THREE.Vector3(x, Math.max(0.004, S.floorAt(floor, x) - s * 0.25), -half + r() * half * 2), q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(s * 1.5, s, s * 1.3)); f.setMatrixAt(n, m); f.setColorAt(n++, col.set(['#e8a24a', '#c97a2b', '#f5c679', '#a85f22'][Math.floor(r() * 4)])); } f.count = n; f.receiveShadow = true; this.track.add(f); }
     }
   }

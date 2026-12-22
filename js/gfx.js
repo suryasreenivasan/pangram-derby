@@ -13,12 +13,12 @@
   function fail(why) { dead = true; stage = null; if (why) console.warn('3D view unavailable, using the flat one:', why.message || why); tell(); }
   function start() {
     if (choice === 'flat' || stage || begun || dead) return; begun = performance.now(); if (!able()) return fail();
-    import('./gfx/stage.js').then(m => { stage = new m.Stage(choice === 'flat' ? 'auto' : choice); stage.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.canvas.remove(); fail('the graphics context was lost'); }); G.mod = m; tell(); }).catch(fail);
+    import('./gfx/stage.js').then(async m => { const st = new m.Stage(choice === 'flat' ? 'auto' : choice); if (G.warm) await G.warm(st); stage = st; stage.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stage.canvas.remove(); fail('the graphics context was lost'); }); G.mod = m; tell(); }).catch(fail);
   }
   const eye = 'IntersectionObserver' in g ? new IntersectionObserver(es => { for (const e of es) e.target.offstage = !e.isIntersecting; }) : null;
   const G = g.Gfx = {
     CHOICES, get on() { return !!stage && !dead && choice !== 'flat'; }, get stage() { return stage; }, get choice() { return choice; },
-    get waiting() { return !!begun && !stage && !dead && choice !== 'flat' && performance.now() - begun < 6000; }, // leave the stage empty for a moment rather than flash the flat view
+    get waiting() { return !!begun && !stage && !dead && choice !== 'flat' && performance.now() - begun < 5000; }, // leave the stage empty for a moment rather than flash the flat view
     set(c) { choice = CHOICES[c] ? c : 'auto'; store.set('derby-gfx', choice); if (stage && choice !== 'flat') stage.setLevel(choice); else if (!stage && choice !== 'flat') { begun = 0; dead = false; start(); } tell(); },
     start, onchange(f) { listeners.push(f); }, watch(el) { if (eye) eye.observe(el); },
   };
