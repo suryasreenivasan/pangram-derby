@@ -2,7 +2,9 @@
 
 **26 letters taught themselves to walk. Now they race.**
 
-![All 26 letters racing across a bumpy floor, each in its own lane](docs/race.gif)
+[![Trailer preview: the letters walking, W after training, and K, M and R finishing 0.05 seconds apart](docs/trailer-preview.webp)](https://suryasreenivasan.github.io/#trailer-pangram-derby)
+
+[▶ Watch the trailer with sound](https://suryasreenivasan.github.io/#trailer-pangram-derby)
 
 Every letter from A to Z is a small physical creature: stiff parts, hinges, and muscles with limited strength. Nobody animated them. Each one learned to cross a 10 m room by trial and error, and then all 26 line up and race in your browser.
 
@@ -11,6 +13,8 @@ Play it: https://suryasreenivasan.github.io/pangram-derby/
 - **Race** all 26 on bumps, ramps, a rumpled rug or slippery polish. Pick a favourite, follow it with the camera, replay the race, and see the photo finish.
 - **Open any letter** to watch its very first try beside its finished walk, with its learning curve and footfall pattern.
 - **Teach a letter yourself.** Training runs live on your device, starting from a random brain.
+
+![All 26 letters racing across a bumpy floor, each in its own lane](docs/race.gif)
 
 ![The first try of X, its brain after 5 and 25 generations, and its finished walk](docs/letter-X.gif)
 
