@@ -2,7 +2,7 @@
 
 **26 letters taught themselves to walk. Now they race.**
 
-[![Trailer preview: the letters walking, W after training, and K, M and R finishing 0.05 seconds apart](docs/trailer-preview.webp)](https://suryasreenivasan.github.io/#trailer-pangram-derby)
+[![Trailer preview: 24 copies of R flop and the best 12 stay, R walks after 2,640 tries, then R, K and M finish a race 0.05 seconds apart](docs/trailer-preview.webp)](https://suryasreenivasan.github.io/#trailer-pangram-derby)
 
 [▶ Watch the trailer with sound](https://suryasreenivasan.github.io/#trailer-pangram-derby)
 
@@ -92,7 +92,7 @@ python serve.py           # then open http://127.0.0.1:8852
 python dev/test.py        # all checks, in headless Edge or Chrome
 python dev/train.py K     # retrain a letter from scratch
 python dev/record.py K    # record that training run for the training room
-python dev/shoot.py K     # film the GIFs again (needs ffmpeg)
+python dev/shoot.py K     # film the link picture, a race and K's page as GIFs (needs ffmpeg)
 ```
 
 The tests check that the same seed gives the same result, that your browser reproduces all 104 recorded training results bit for bit, that a walking letter never has more energy than its muscles put in, that nothing flies, sinks or comes apart, and that all 26 load, race and replay. They also rebuild sample generations of all 26 recorded runs and check that the ranking, the best and average distance and all four stored brains come out the same, and that a race drawn in 3D ends in exactly the same state as one that isn't drawn.

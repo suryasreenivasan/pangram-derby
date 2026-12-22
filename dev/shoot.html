@@ -1,14 +1,20 @@
 <!doctype html><title>shoot</title><style>body{margin:0}iframe{border:0;width:1200px;height:900px}</style><body><script>
-/* Films real races and letter pages, frame by frame, and posts the frames to dev/shoot.py. */
+/* Films a real race and letter pages in the 3D view, frame by frame, and posts the frames to dev/shoot.py. */
 (async () => { try {
-  const f = document.createElement('iframe'); document.body.append(f); f.src = '../index.html?race=7&floor=mixed'; await new Promise(r => f.onload = r); const w = f.contentWindow, d = w.document;
-  w.localStorage.setItem('derby-sound', 'off'); d.head.insertAdjacentHTML('beforeend', '<style>#race{height:675px!important}#tries{height:600px!important}</style>');
-  const shot = (id, W, H) => { const c = document.createElement('canvas'), s = d.getElementById(id); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(s, 0, 0, W, H); return c.toDataURL('image/jpeg', .92).split(',')[1]; };
+  const f = document.createElement('iframe'); document.body.append(f); f.src = '../index.html?race=30&floor=rug&motion=full&gfx=high'; await new Promise(r => f.onload = r); const w = f.contentWindow, d = w.document, rest = ms => new Promise(r => setTimeout(r, ms));
+  w.localStorage.setItem('derby-sound', 'off'); d.head.insertAdjacentHTML('beforeend', '<style>#race3{height:675px!important}#tries3{height:600px!important}</style>');
+  for (let i = 0; !w.Gfx.on; i++) { if (i > 400 || w.Gfx.failed) throw new Error('the 3D view did not start'); await rest(100); } await rest(300);
+  const shot = (W, H, q = .92) => { const c = document.createElement('canvas'), s = w.Gfx.stage.canvas, x = c.getContext('2d'), k = Math.max(W / s.width, H / s.height); c.width = W; c.height = H; x.imageSmoothingQuality = 'high'; x.drawImage(s, (W - s.width * k) / 2, (H - s.height * k) / 2, s.width * k, s.height * k); return c.toDataURL('image/jpeg', q).split(',')[1]; };
   const post = (n, v) => fetch('/post/' + n, { method: 'POST', body: JSON.stringify(v) });
-  d.getElementById('go').click(); d.getElementById('go').textContent; let fr = []; const real = w.requestAnimationFrame; w.requestAnimationFrame = () => 0; await new Promise(r => setTimeout(r, 200));
-  for (let i = 0; i < 150 && !w.DERBY.race.over; i++) { w.DERBY.frame(0.1); fr.push(shot('race', 800, 450)); if (i === 50) await post('card', [shot('race', 1200, 675)]); }
+  // The link preview: all 26 on the steps, under the name.
+  w.requestAnimationFrame = () => 0; await rest(200); d.getElementById('race3').style.setProperty('height', '505px', 'important'); await rest(200); for (let i = 0; i < 4; i++) w.DERBY.frame(0.1);
+  const k = document.createElement('canvas'), x = k.getContext('2d'), pic = new Image(), name = new Image(), svg = w.Draw.svg('PANGRAM DERBY', '#1c1b3a'), long = +/viewBox="0 0 ([\d.]+)/.exec(svg)[1]; k.width = 1200; k.height = 675;
+  pic.src = 'data:image/jpeg;base64,' + shot(1200, 505, .98); name.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="${1800 * 1.08 / long}"`)); await pic.decode(); await name.decode();
+  x.fillStyle = '#ffc928'; x.fillRect(0, 0, 1200, 170); x.drawImage(pic, 0, 170); const wide = 900, tall = wide * 1.08 / long; x.drawImage(name, 150, 85 - tall / 2, wide, tall); await post('card', [k.toDataURL('image/png').split(',')[1]]);
+  d.getElementById('race3').style.setProperty('height', '675px', 'important'); d.getElementById('go').click(); let fr = []; await rest(200);
+  for (let i = 0; i < 125; i++) { w.DERBY.frame(0.1); if (w.DERBY.phase !== 'intro') fr.push(shot(480, 270)); }
   await post('race', fr);
-  for (const n of (new URLSearchParams(location.search).get('l') || 'S')) { w.location.hash = 'letter-' + n; await new Promise(r => setTimeout(r, 300)); fr = []; w.DERBY.page.playing = true; for (let i = 0; i < 110; i++) { w.DERBY.frame(0.1); fr.push(shot('tries', 640, 320)); } await post('letter-' + n, fr); }
+  for (const n of (new URLSearchParams(location.search).get('l') || 'S')) { w.location.hash = 'letter-' + n; await rest(400); fr = []; w.DERBY.page.playing = true; for (let i = 0; i < 80; i++) { w.DERBY.frame(0.1); fr.push(shot(480, 240)); } await post('letter-' + n, fr); }
   await post('done', []);
 } catch (e) { fetch('/post/error', { method: 'POST', body: JSON.stringify(e.stack) }); } })();
 </script></body>
