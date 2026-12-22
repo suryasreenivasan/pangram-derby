@@ -12,7 +12,7 @@ Play it: https://suryasreenivasan.github.io/pangram-derby/
 - **Open any letter** to watch its very first try beside its finished walk, with its learning curve and footfall pattern.
 - **Teach a letter yourself.** Training runs live on your device, starting from a random brain.
 
-![One letter's first try, its brain after 5 and 25 generations, and its finished walk](docs/letter-K.gif)
+![The first try of X, its brain after 5 and 25 generations, and its finished walk](docs/letter-X.gif)
 
 ## How it works
 
@@ -31,15 +31,44 @@ Play it: https://suryasreenivasan.github.io/pangram-derby/
 Each letter's brain was picked on 12 validation floors, then given an exam on 12 different floors it had never met (two of each floor type, 30 seconds allowed).
 
 <!-- results -->
+| Letter | First try (bare boards) | Finished walk (bare boards) | Exam floors crossed | Falls | Average time |
+|---|---|---|---|---|---|
+| M | fell at 1.7 m | crossed in 6.0 s | 12 of 12 | 0 | 7.4 s |
+| K | 0.1 m | crossed in 6.5 s | 12 of 12 | 0 | 7.9 s |
+| A | 12.0 m the wrong way | crossed in 8.9 s | 12 of 12 | 0 | 11.5 s |
+| X | 3.0 m the wrong way | crossed in 11.2 s | 12 of 12 | 0 | 13.4 s |
+| F | fell at 0.7 m | crossed in 17.4 s | 12 of 12 | 0 | 18.4 s |
+| R | 2.4 m | crossed in 6.2 s | 11 of 12 | 1 | 8.7 s |
+| H | 2.3 m the wrong way | crossed in 8.1 s | 11 of 12 | 1 | 10.5 s |
+| O | 0.7 m the wrong way | crossed in 8.6 s | 11 of 12 | 0 | 10.7 s |
+| Q | 0.9 m | crossed in 18.0 s | 11 of 12 | 0 | 19.4 s |
+| S | fell at 0.5 m | crossed in 17.6 s | 11 of 12 | 1 | 19.6 s |
+| Z | 0.7 m the wrong way | crossed in 19.0 s | 11 of 12 | 1 | 23.4 s |
+| I | 7.0 m | crossed in 12.8 s | 10 of 12 | 2 | 13 s |
+| N | 0.6 m the wrong way | crossed in 16.2 s | 10 of 12 | 2 | 16.9 s |
+| C | 0.5 m the wrong way | crossed in 15.0 s | 10 of 12 | 2 | 17.2 s |
+| W | fell at 2.2 m | crossed in 9.0 s | 9 of 12 | 3 | 10.7 s |
+| E | fell at 0.4 m | crossed in 16.2 s | 9 of 12 | 3 | 16.7 s |
+| G | 6.0 m | crossed in 10.0 s | 8 of 12 | 4 | 10.1 s |
+| V | 0.8 m the wrong way | crossed in 16.9 s | 6 of 12 | 6 | 19.2 s |
+| P | 3.5 m | crossed in 23.2 s | 6 of 12 | 1 | 23.6 s |
+| B | 8.0 m the wrong way | crossed in 16.6 s | 5 of 12 | 7 | 17.0 s |
+| T | fell at 0.6 m | crossed in 11.5 s | 4 of 12 | 7 | 11.5 s |
+| Y | fell at 0.4 m | crossed in 24.2 s | 3 of 12 | 4 | 24.9 s |
+| D | fell at 0.8 m | crossed in 23.2 s | 2 of 12 | 3 | 23.3 s |
+| L | 0.0 m | 7.8 m | 0 of 12 | 2 | never, 5.2 m on average |
+| U | 0.8 m the wrong way | 7.6 m | 0 of 12 | 1 | never, 4.3 m on average |
+| J | fell at 0.4 m | 0.0 m | 0 of 12 | 3 | never, 0.2 m on average |
 <!-- /results -->
 
-SUMMARY
+Together they crossed 208 of 312 exam floors. Five letters (A, F, K, M, X) crossed all 12, and 23 of the 26 can cross. **J, L and U never learned to.** L and U shuffle in the right direction but too slowly, and J barely moves at all. They race anyway.
 
 ## Limits
 
 - The world is flat and two-dimensional. Letters don't collide with each other and don't get tired.
 - The bodies are not equal. Two legs beat one stem, and I chose where the joints go. J's first body couldn't even stand (its weight was outside its foot), so I redrew it.
-- Letters that did badly on the first training run (B, C, D, G, J, L, P, T, U, V, X, Y) got two more fresh starts, and the better brain on the validation floors was kept.
+- Letters that did badly on the first training run (B, C, D, G, J, L, P, T, U, V, X, Y) got two more fresh starts, and the better brain on the validation floors was kept. I chose who got extra starts after seeing exam results, so those letters had a second chance the others didn't.
+- Bumps and falls are real problems: a letter that is perfect on bare boards may still trip in a race.
 - Fast is not the same as graceful. The score rewards distance, so some gaits are hops or shuffles.
 
 ## Run it
