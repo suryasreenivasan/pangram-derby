@@ -2,7 +2,7 @@
    python dev/test.py replays1 gfx : only those groups."""
 import json, sys, time
 from edge import Server
-groups = [a for a in sys.argv[1:] if a[0] != "-"] or ["data", "replays1", "replays2", "race", "exploits", "training", "gfx", "energy", "seeds"]
+groups = [a for a in sys.argv[1:] if a[0] != "-"] or ["data", "replays1", "replays2", "loading", "race", "exploits", "training", "gfx", "energy", "seeds"]
 s = Server(); t = time.time(); bad = n = 0
 try:
     todo = list(groups); running = 0

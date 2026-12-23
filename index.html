@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="loading">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,6 +11,7 @@
 <meta property="og:image" content="https://suryasreenivasan.github.io/pangram-derby/docs/card.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f5257'/%3E%3Cpath d='M7 28 L16 5 L25 28 M11 19 H21' stroke='%23ffc928' stroke-width='5' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
+<noscript><style>.hop,#loadtext{display:none!important}</style></noscript>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the race</a>
@@ -29,12 +30,35 @@
     <nav class="doors" aria-label="Race or training"><a href="#race">The race</a><a href="#training">Watch one learn</a><a href="#everyone">Watch all 26 learn</a></nav>
   </div>
   <div class="stage"><canvas id="race" role="img" aria-label="The race: 26 letters in 26 lanes"></canvas><div id="race3" class="three"></div>
+    <div id="load" class="load">
+      <div class="hop" aria-hidden="true"><i>A</i><i>B</i><i>C</i></div>
+      <p id="loadtext" role="status">Loading the track</p>
+      <button id="reload" class="main" hidden>Reload the page</button>
+      <noscript><p>Pangram Derby needs JavaScript to run the race.</p></noscript>
+    </div>
     <span id="tagl" class="tag" hidden aria-hidden="true"></span><span id="tagf" class="tag mine" hidden aria-hidden="true"></span>
     <ol id="top" class="top5" aria-hidden="true"></ol>
-    <div class="track" aria-hidden="true"><span>Start</span><div id="strip"></div><span>10 m</span></div>
+    <div class="track" aria-hidden="true"><span>Start</span><div id="strip"></div><span><span class="fin">Finish, </span>10 m</span></div>
     <div class="hint"><button id="go2" class="main">Start race</button><span aria-hidden="true">Click a letter to back it</span></div>
     <div class="clock" aria-hidden="true"><b id="clock">0.0</b><span id="leader">Ready</span></div>
   </div>
+<script>
+/* Part of the page itself, so that it can still speak up when another file does not arrive. js/app.js calls Loading.done() when the track is drawn. */
+var Loading = (function () {
+  var page = document.documentElement, text = document.getElementById('loadtext'), again = document.getElementById('reload'), over = false;
+  function say(words, stuck) { text.textContent = words; again.hidden = false; if (stuck) { over = true; page.className += ' stuck'; } }
+  try { if (/[?&]motion=calm/.test(location.search) || localStorage.getItem('derby-motion') === 'calm') page.className += ' stuck'; } catch (e) {}
+  text.textContent = 'Loading the track…'; // a change, so that screen readers announce it
+  again.onclick = function () { location.reload(); };
+  addEventListener('error', function (e) {
+    if (over) return; var lost = e.target && e.target.tagName === 'SCRIPT';
+    if (lost && e.target.parentNode === document.body) say('Part of the game did not load. Check your connection, then reload the page.', true);
+    else if (!lost && e.message) say('The race could not start. Reload the page, or try a newer browser.', true);
+  }, true);
+  var slow = setTimeout(function () { if (!over) say('Still loading. This is taking a while. You can wait, or reload the page.'); }, 12000);
+  return { done: function () { over = true; clearTimeout(slow); page.className = page.className.replace(/\b(loading|stuck)\b/g, '').trim(); again.hidden = true; if (text.textContent !== 'The track is ready.') text.textContent = 'The track is ready.'; }, again: function () { text.textContent = 'Loading the 3D view…'; } };
+})();
+</script>
   <div class="bar">
     <button id="go" class="main">Start race</button>
     <button id="skip">Skip to result</button>
@@ -100,8 +124,7 @@
   <p>This is a flat, two-dimensional world. Letters never bump into each other, and their muscles don’t tire. The letters are not equally lucky with their bodies either: two legs beat one stem.</p>
 </section>
 </main>
-<footer><a href="https://github.com/suryasreenivasan/pangram-derby">Source code</a> <span>Made by Surya Sreenivasan. MIT licence.</span></footer>
-<noscript>Pangram Derby needs JavaScript to run the race.</noscript>
+<footer><a href="https://suryasreenivasan.github.io/">More projects</a> <a href="https://github.com/suryasreenivasan/pangram-derby">Source code</a> <span>Made by Surya Sreenivasan. MIT licence.</span></footer>
 <script src="js/letters.js"></script><script src="js/sim.js"></script><script src="js/learn.js"></script>
 <script src="data/brains.js"></script><script src="js/draw.js"></script><script src="js/sound.js"></script><script src="js/gfx.js"></script><script src="js/train.js"></script><script src="js/app.js"></script>
 </body>
