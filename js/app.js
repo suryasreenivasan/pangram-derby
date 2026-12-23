@@ -132,10 +132,10 @@
   $('motion').value = calm.matches ? 'calm' : 'full'; $('motion').onchange = () => { motion = $('motion').value; store.set('derby-motion', motion); stale = true; }; $('go2').onclick = () => $('go').click();
   Gfx.onchange(() => { if (Gfx.stage) Gfx.stage.onswap = () => { stale = true; }; $('gfx').value = Gfx.choice; stale = true; hud(true); if (!$('v-race').hidden) paint(); ready(); });
   /* The loading message goes as soon as either view has drawn the track. */
-  let told = false;
+  const load = self.Loading || { done() {}, again() {} }; let told = false; // an older copy of the page may still be cached, without the message
   function ready() {
-    if (Gfx.waiting) { if (told) Loading.again(); return; } Loading.done(); told = true;
-    if (Gfx.broke && !running && !race.over) say('The 3D view did not load, so this is the flat view. The race is the same.');
+    if (Gfx.waiting) { if (told) load.again(); return; } load.done(); told = true;
+    if (Gfx.failed && Gfx.broke && Gfx.choice !== 'flat' && !running && !race.over) say('The 3D view is not available, so this is the flat view. The race is the same.');
   }
   const soundLabel = () => { $('sound').textContent = Sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', Sound.on); };
   $('sound').onclick = () => { Sound.toggle(); if (Sound.on) Sound.unlock(); soundLabel(); }; soundLabel();

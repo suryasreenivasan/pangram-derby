@@ -43,7 +43,7 @@
     <div class="clock" aria-hidden="true"><b id="clock">0.0</b><span id="leader">Ready</span></div>
   </div>
 <script>
-/* Part of the page itself, so that it can still speak up when another file does not arrive. js/app.js calls Loading.done() when the track is drawn. */
+/* Part of the page itself, so that it can still speak up when another file does not arrive. js/app.js calls done() when the track is drawn. */
 var Loading = (function () {
   var page = document.documentElement, text = document.getElementById('loadtext'), again = document.getElementById('reload'), over = false;
   function say(words, stuck) { text.textContent = words; again.hidden = false; if (stuck) { over = true; page.className += ' stuck'; } }
