@@ -130,7 +130,13 @@
   $('floor').onchange = $('seed').onchange = setup; $('cam').onchange = () => paint();
   for (const k in Gfx.CHOICES) $('gfx').add(new Option(Gfx.CHOICES[k], k)); $('gfx').value = Gfx.choice; $('gfx').onchange = () => Gfx.set($('gfx').value);
   $('motion').value = calm.matches ? 'calm' : 'full'; $('motion').onchange = () => { motion = $('motion').value; store.set('derby-motion', motion); stale = true; }; $('go2').onclick = () => $('go').click();
-  Gfx.onchange(() => { if (Gfx.stage) Gfx.stage.onswap = () => { stale = true; }; $('gfx').value = Gfx.choice; stale = true; hud(true); if (!$('v-race').hidden) paint(); });
+  Gfx.onchange(() => { if (Gfx.stage) Gfx.stage.onswap = () => { stale = true; }; $('gfx').value = Gfx.choice; stale = true; hud(true); if (!$('v-race').hidden) paint(); ready(); });
+  /* The loading message goes as soon as either view has drawn the track. */
+  const load = self.Loading || { done() {}, again() {} }; let told = false; // an older copy of the page may still be cached, without the message
+  function ready() {
+    if (Gfx.waiting) { if (told) load.again(); return; } load.done(); told = true;
+    if (Gfx.failed && Gfx.broke && Gfx.choice !== 'flat' && !running && !race.over) say('The 3D view is not available, so this is the flat view. The race is the same.');
+  }
   const soundLabel = () => { $('sound').textContent = Sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', Sound.on); };
   $('sound').onclick = () => { Sound.toggle(); if (Sound.on) Sound.unlock(); soundLabel(); }; soundLabel();
 
@@ -243,6 +249,6 @@
   }
   function loop(now) { const ms = now - prev || 0; frame(Math.min(0.1, ms / 1000)); if (Gfx.on) Gfx.stage.pace(ms); prev = now; requestAnimationFrame(loop); }
   addEventListener('hashchange', route); addEventListener('resize', () => { if (!$('v-race').hidden) { paint(); if (shown) photo(race.order()); } });
-  Gfx.warm = st => st.warm(race); setup(); Gfx.start(); route(true); requestAnimationFrame(loop);
+  Gfx.warm = st => st.warm(race); setup(); Gfx.start(); route(true); ready(); requestAnimationFrame(loop);
   self.DERBY = { Race, frame, get race() { return race; }, get page() { return page; }, get phase() { return phase; } }; // used by dev/ checks
 })();

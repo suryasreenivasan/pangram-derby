@@ -32,6 +32,20 @@ const G = {
       ok(n + ' no flying, sinking, tearing or silly speed', high < 1.2 && maxAir < 72 && low > -0.07 && sep < 0.06 && spin < 9 && over < 0.25, `centre up to ${high.toFixed(2)} m, longest hop ${(maxAir / 120).toFixed(2)} s, sinks ${(-low).toFixed(3)} m, joint gap ${sep.toFixed(3)} m, past stop ${over.toFixed(2)} rad, top part speed ${spin.toFixed(1)} m/s`); }
     for (const n of 'AMO') { const c = go(n, new Float64Array(Sim.blueprint(n).nParams), boards, 0, 20); ok(n + ' with a blank brain goes nowhere', Math.abs(c.comX()) < 0.1, c.comX().toFixed(3)); }
   },
+  /* The loading message, what happens when a file is missing, and the finish strip on a phone. */
+  async loading() {
+    const until = async (f, ms = 25000) => { for (let t = 0; t < ms && !f(); t += 100) await new Promise(r => setTimeout(r, 100)); return !!f(); };
+    const html = await (await fetch('../index.html')).text(), first = new DOMParser().parseFromString(html, 'text/html');
+    ok('the page itself says it is loading, before any script', first.documentElement.className === 'loading' && first.querySelector('.stage [role=status]').textContent === 'Loading the track');
+    ok('links to the other projects', !!first.querySelector('footer a[href="https://suryasreenivasan.github.io/"]'));
+    const [w, d, , errs] = await page('?gfx=flat', 390, 844), root = d.documentElement, see = q => d.querySelector(q).getBoundingClientRect();
+    ok('the message goes once the track is drawn', await until(() => !/loading|opening/.test(root.className)) && see('#load').width <= 1 && d.getElementById('loadtext').textContent === 'The track is ready.', root.className);
+    const s = see('.stage'), t = see('.track'), fin = see('.fin'); ok('a phone shows where the finish is before the start', w.DERBY.phase === 'ready' && fin.width > 20 && fin.right <= 390 && t.bottom <= s.bottom + 1, `${fin.left.toFixed()} to ${fin.right.toFixed()} px`); ok('no errors while loading', !errs.length, errs.join());
+    const broken = async (from, to) => { const fr = document.createElement('iframe'); fr.style = 'width:390px;height:844px'; fr.srcdoc = html.replace('<head>', '<head><base href="../">').replace(from, to); document.body.append(fr); await new Promise(r => fr.onload = r); return fr.contentDocument; };
+    const old = await broken(/<div id="load"[^]*?<\/noscript>\s*<\/div>|<script>[^]*?<\/script>/g, ''); ok('works with a cached older page that has no loading message', await until(() => old.defaultView.DERBY && !old.getElementById('load'), 8000));
+    const m = await broken('js/sim.js', 'js/missing.js'); ok('a missing file gives a message and a way to reload', await until(() => /did not load/.test(m.getElementById('loadtext').textContent), 5000) && !m.getElementById('reload').hidden, m.getElementById('loadtext').textContent);
+    const c = await broken('<script src="js/app.js">', '<script>throw new Error("on purpose")</'+'script><script src="js/missing.js">'); ok('a script that stops gives a message too', await until(() => /could not start/.test(c.getElementById('loadtext').textContent), 5000), c.getElementById('loadtext').textContent);
+  },
   async race() {
     const errs = [], fr = document.createElement('iframe'); fr.style = 'width:1200px;height:900px'; document.body.append(fr); fr.src = '../index.html?race=7&floor=mixed'; await new Promise(r => fr.onload = r);
     const w = fr.contentWindow, d = w.document; w.addEventListener('error', e => errs.push(e.message)); const wait = t => new Promise(r => setTimeout(r, t));

@@ -141,7 +141,7 @@ export class RaceView extends HallView {
     if (o.phase === 'podium') { const g = this.stand.position; for (const x of [-2.3, tall || top3.has(o.fav) ? 2.3 : 3.5]) for (const y of [0, 1.95]) for (const z of tall ? [0.3] : [-0.5, 0.7]) pts.push([g.x + x, y, g.z + z]); v = { az: tall ? 0 : -0.16, el: tall ? 0.34 : 0.13, fov: 30, margin: tall ? 0 : 0.16 }; }
     else if (o.phase === 'intro' && !o.calm) { const l = lerp(-1, 26, ease(o.intro)); box(-1.3, 1.5, l - 1.6, l + 1.6); v = { az: -0.72, el: 0.3, rate: 7, margin: 0.02 }; }
     else if (o.mode === 'all') { box(-1.7, 10.8, 0, 25); v.el = tall ? 0.8 : 0.72; v.az = tall ? -0.25 : -0.5; shot = 'all'; }
-    else if (o.phase === 'ready') { const p = this.photo; for (const x of [-p.w / 2, p.w / 2]) for (const y of [-0.05, p.h + 0.12]) pts.push([p.x + x, y, p.z - (y > 1 ? p.h - 1 : 0) * 0.62]); v = { az: 0, el: 0.1, fov: 26, rate: 3, margin: 0.03, bottom: tall ? 0.2 : 0.1 }; }
+    else if (o.phase === 'ready') { const p = this.photo; for (const x of [-p.w / 2, p.w / 2]) for (const y of [-0.05, p.h + 0.12]) pts.push([p.x + x, y, p.z - (y > 1 ? p.h - 1 : 0) * 0.62]); v = { az: 0, el: 0.1, fov: 26, rate: 3, margin: 0.03, top: tall ? 0.07 : 0, bottom: tall ? 210 / this.stage.h - 0.06 : 0.1 }; }
     else if (o.phase === 'intro') { const n = tall ? 1.6 : 3; let a = clamp(fi - n, 0, 25 - 2 * n); box(-1.1, tall ? 1.3 : 1.7, a, a + 2 * n); v = { az: -0.6, el: 0.42, rate: 3.4, margin: 0.05 }; }
     else {
       const live = order.filter(r => !r.out && r.c.finish === null), lead = live[0], firsts = order.filter(r => r.c.finish !== null), since = firsts.length ? this.race.t - Math.max(...firsts.slice(0, 3).map(r => r.c.finish)) : 99;
